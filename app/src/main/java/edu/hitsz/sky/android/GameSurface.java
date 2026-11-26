@@ -5,9 +5,9 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Typeface;
-import android.view.Choreographer;
 import android.view.MotionEvent;
-import android.view.View;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
 
 import edu.hitsz.sky.core.GameState;
 import edu.hitsz.sky.core.InputCommand;
@@ -16,7 +16,7 @@ import edu.hitsz.sky.core.Phase;
 import edu.hitsz.sky.core.StageCatalog;
 
 /** Frame-driven presentation and multitouch input. Simulation belongs to its host. */
-public final class GameSurface extends View {
+public final class GameSurface extends SurfaceView implements SurfaceHolder.Callback, Runnable {
     public interface Callback {
         void onInput(InputCommand command);
         void onPause();
@@ -36,17 +36,18 @@ public final class GameSurface extends View {
     private final RectF scratch = new RectF();
     private final RectF pauseButton = new RectF(), radioButton = new RectF(), tabletButton = new RectF();
     private final RectF[] skillButtons = new RectF[5], nightButtons = new RectF[7];
-    private final WorldPainter worldPainter = new WorldPainter();
+    private final WorldPainter worldPainter;
     private int nightDescriptionState = -1;
     private final SnapshotMotion snapshotMotion = new SnapshotMotion();
     private final PlayfieldViewport viewport = new PlayfieldViewport();
     private final float density;
-    private final Choreographer.FrameCallback frameCallback = this::onFrameTime;
+    private final SurfaceHolder holder;
     private volatile Frame frame = new Frame(null, null, null);
     private volatile int localPlayer;
     private volatile boolean lowEffects;
     private volatile String connectionLabel = "";
-    private boolean attached, callbackPosted;
+    private volatile Thread renderThread;
+    private volatile boolean running;
     private volatile boolean disposed;
     private int dragPointer = -1;
     private float dragOffsetX, dragOffsetY, animationTime;
@@ -67,7 +68,10 @@ public final class GameSurface extends View {
     public GameSurface(Context context, Callback callback) {
         super(context);
         this.callback = callback;
+        holder = getHolder();
+        holder.addCallback(this);
         density = context.getResources().getDisplayMetrics().density;
+        worldPainter = new WorldPainter(context);
         for (int i = 0; i < skillButtons.length; i++) skillButtons[i] = new RectF();
         for (int i = 0; i < nightButtons.length; i++) nightButtons[i] = new RectF();
         setFocusable(true); setClickable(true);
@@ -85,44 +89,60 @@ public final class GameSurface extends View {
         connectionLabel = label == null ? "" : label;
     }
 
-    public synchronized void dispose() {
+    public void dispose() {
         disposed = true; dragPointer = -1;
-        if (callbackPosted) Choreographer.getInstance().removeFrameCallback(frameCallback);
-        callbackPosted = false;
+        stopRenderThread();
         snapshotMotion.clear(); frame = new Frame(null, null, null);
     }
 
-    @Override protected void onAttachedToWindow() {
-        super.onAttachedToWindow(); attached = true;
-        animationStart = System.nanoTime(); postNextFrame();
+    @Override public void surfaceCreated(SurfaceHolder surfaceHolder) {
+        if (disposed || running) return;
+        animationStart = System.nanoTime();
+        running = true;
+        renderThread = new Thread(this, "game-render");
+        renderThread.start();
     }
 
-    @Override protected void onDetachedFromWindow() {
-        attached = false; dragPointer = -1;
-        if (callbackPosted) Choreographer.getInstance().removeFrameCallback(frameCallback);
-        callbackPosted = false;
-        super.onDetachedFromWindow();
+    @Override public void surfaceChanged(SurfaceHolder surfaceHolder, int format, int width, int height) {
+        updateLayout(width, height);
     }
 
-    @Override protected void onWindowVisibilityChanged(int visibility) {
-        super.onWindowVisibilityChanged(visibility);
-        if (visibility == VISIBLE) postNextFrame();
-        else if (callbackPosted) {
-            Choreographer.getInstance().removeFrameCallback(frameCallback);
-            callbackPosted = false;
+    @Override public void surfaceDestroyed(SurfaceHolder surfaceHolder) {
+        stopRenderThread();
+    }
+
+    @Override public void run() {
+        while (running && !disposed) {
+            long start = System.nanoTime();
+            animationTime = (start - animationStart) / 1_000_000_000f;
+            Canvas canvas = null;
+            try {
+                Frame current;
+                synchronized (this) { current = frame; }
+                canvas = holder.lockCanvas();
+                if (canvas != null) drawFrame(canvas, current);
+            } catch (RuntimeException ignored) {
+                // The surface can disappear between lockCanvas and drawing.
+            } finally {
+                if (canvas != null) {
+                    try { holder.unlockCanvasAndPost(canvas); } catch (RuntimeException ignored) { }
+                }
+            }
+            long delay = 16_666_667L - (System.nanoTime() - start);
+            if (delay > 0) {
+                try { Thread.sleep(delay / 1_000_000L, (int) (delay % 1_000_000L)); }
+                catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); return; }
+            }
         }
     }
 
-    private void onFrameTime(long nanos) {
-        callbackPosted = false;
-        if (!attached || disposed || getWindowVisibility() != VISIBLE) return;
-        animationTime = (nanos - animationStart) / 1_000_000_000f;
-        invalidate(); postNextFrame();
-    }
-
-    private void postNextFrame() {
-        if (attached && !disposed && !callbackPosted && getWindowVisibility() == VISIBLE) {
-            Choreographer.getInstance().postFrameCallback(frameCallback); callbackPosted = true;
+    private void stopRenderThread() {
+        running = false;
+        Thread thread = renderThread;
+        renderThread = null;
+        if (thread != null && thread != Thread.currentThread()) {
+            try { thread.join(600); }
+            catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); }
         }
     }
 
@@ -156,9 +176,8 @@ public final class GameSurface extends View {
         }
     }
 
-    @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas); canvas.drawColor(CREAM);
-        Frame current = frame;
+    private void drawFrame(Canvas canvas, Frame current) {
+        canvas.drawColor(CREAM);
         GameState state = current.state;
         boolean isNight = state != null && state.night != null;
         if (nightLayout != isNight) {
@@ -187,7 +206,7 @@ public final class GameSurface extends View {
                     state.elapsed / Math.max(1, duration), AircraftArt.BLUE);
         }
         if (isNight) paintNightControls(canvas, state.night);
-        else paintSkillControls(canvas, findPilot(state));
+        else paintSkillControls(canvas, state, findPilot(state));
     }
 
     private void paintHeader(Canvas canvas, GameState state, GameState rival) {
@@ -271,7 +290,7 @@ public final class GameSurface extends View {
         }
     }
 
-    private void paintSkillControls(Canvas canvas, GameState.Pilot pilot) {
+    private void paintSkillControls(Canvas canvas, GameState state, GameState.Pilot pilot) {
         for (int i = 0; i < 5; i++) {
             RectF box = skillButtons[i];
             float cooldown = pilot == null || i == 4 ? 0 : pilot.cooldowns[i];
@@ -282,9 +301,9 @@ public final class GameSurface extends View {
                     dp(12), INK, Paint.Align.CENTER, true);
             String value;
             if (pilot == null) value = "—";
-            else if (pilot.downed) value = frame.state.mode == Mode.COOP && frame.state.phase == Phase.RUNNING
+            else if (pilot.downed) value = state.mode == Mode.COOP && state.phase == Phase.RUNNING
                     ? "待救援" : "已结束";
-            else if (frame.state != null && frame.state.developer) value = "∞";
+            else if (state != null && state.developer) value = "∞";
             else if (i == 4) {
                 if (cachedBombs != pilot.bombs) { cachedBombs = pilot.bombs; bombsText = "×" + pilot.bombs; }
                 value = bombsText;

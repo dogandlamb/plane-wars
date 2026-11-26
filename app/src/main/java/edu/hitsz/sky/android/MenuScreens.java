@@ -1,6 +1,5 @@
 package edu.hitsz.sky.android;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
@@ -12,9 +11,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.view.Gravity;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ListView;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
@@ -22,6 +23,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
+import edu.hitsz.aircraftwar.R;
 import edu.hitsz.sky.core.Difficulty;
 import edu.hitsz.sky.core.Mode;
 import edu.hitsz.sky.core.StageCatalog;
@@ -148,8 +150,12 @@ public final class MenuScreens {
     }
 
     public View scores() {
-        LinearLayout page = headedPage("飞行记录", "每一趟，都算数。" );
-        page.addView(difficultyPicker(actions::showScores), gap(18));
+        LinearLayout page = (LinearLayout) LayoutInflater.from(context)
+                .inflate(R.layout.screen_scores, null);
+        LinearLayout header = page.findViewById(R.id.rank_header);
+        addHeader(header, "飞行记录", "每一趟，都算数。");
+        header.addView(difficultyPicker(actions::showScores), gap(18));
+
         LinearLayout tabs = row();
         tabs.addView(button("正式记录", developerScores ? Color.WHITE : BLUE, INK, () -> {
             developerScores = false; actions.showScores();
@@ -157,32 +163,20 @@ public final class MenuScreens {
         tabs.addView(button("开发者", developerScores ? BLUE : Color.WHITE, INK, () -> {
             developerScores = true; actions.showScores();
         }), weighted(1, 8));
-        page.addView(tabs, gap(10));
+        header.addView(tabs, gap(10));
+
         Difficulty difficulty = preferences.difficulty();
-        List<GamePreferences.Record> records = preferences.records(difficulty, developerScores);
+        final boolean dev = developerScores;
+        List<GamePreferences.Record> records = preferences.records(difficulty, dev);
         if (records.isEmpty()) {
-            LinearLayout empty = card();
-            empty.addView(text("还没有飞行记录", 21, INK, true));
-            empty.addView(text("先去飞一趟，回来再看。", 15, MUTED, false), gap(8));
-            page.addView(empty, gap(20));
+            header.addView(text("还没有飞行记录 · 先去飞一趟，回来再看。", 15, MUTED, false), gap(20));
         }
-        for (int i = 0; i < records.size(); i++) {
-            GamePreferences.Record record = records.get(i);
-            LinearLayout entry = card();
-            entry.addView(text((i + 1) + "  " + record.name + "    " + record.score, 20, INK, true));
-            String place = record.stage == 6 ? "机库夜班" : "第 " + record.stage + " 关";
-            entry.addView(text(place + "  ·  " + modeName(record.mode) + "  ·  " + record.date,
-                    12, MUTED, false), gap(6));
-            final int index = i;
-            final boolean dev = developerScores;
-            entry.addView(button("删除这条记录", CREAM, MUTED, () -> new AlertDialog.Builder(context)
-                    .setTitle("删除记录？").setMessage(record.name + " · " + record.score + " 分")
-                    .setNegativeButton("留下", null).setPositiveButton("删除", (dialog, which) -> {
-                        preferences.deleteRecord(difficulty, dev, index); actions.showScores();
-                    }).show()), gap(12));
-            page.addView(entry, gap(12));
-        }
-        return scroll(page);
+        ListView list = page.findViewById(R.id.lv_rank);
+        list.setAdapter(new RankAdapter(context, records, position -> {
+            preferences.deleteRecord(difficulty, dev, position);
+            actions.showScores();
+        }));
+        return page;
     }
 
     private View difficultyPicker(Runnable refresh) {
@@ -200,12 +194,16 @@ public final class MenuScreens {
 
     private LinearLayout headedPage(String title, String subtitle) {
         LinearLayout page = page();
+        addHeader(page, title, subtitle);
+        return page;
+    }
+
+    private void addHeader(LinearLayout parent, String title, String subtitle) {
         Button back = button("‹  返回", CREAM, INK, actions::showHome);
         LinearLayout.LayoutParams backSize = new LinearLayout.LayoutParams(dp(96), dp(48));
-        page.addView(back, backSize);
-        page.addView(text(title, 30, INK, true), gap(12));
-        page.addView(text(subtitle, 14, MUTED, false), gap(6));
-        return page;
+        parent.addView(back, backSize);
+        parent.addView(text(title, 30, INK, true), gap(12));
+        parent.addView(text(subtitle, 14, MUTED, false), gap(6));
     }
 
     private void addVolume(LinearLayout parent, String title, float value, FloatSetter setter) {
@@ -295,7 +293,7 @@ public final class MenuScreens {
     private interface BooleanSetter { void set(boolean value); }
     private interface FloatSetter { void set(float value); }
 
-    private static String modeName(Mode mode) {
+    static String modeName(Mode mode) {
         switch (mode) {
             case COOP: return "双人合作";
             case VERSUS: return "比分对战";

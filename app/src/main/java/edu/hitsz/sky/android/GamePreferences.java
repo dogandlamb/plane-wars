@@ -9,21 +9,27 @@ import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 
+import edu.hitsz.sky.android.dao.ScoreRecord;
+import edu.hitsz.sky.android.dao.ScoreRecordDao;
+import edu.hitsz.sky.android.dao.SQLiteScoreRecordDao;
 import edu.hitsz.sky.core.Difficulty;
 import edu.hitsz.sky.core.Mode;
 
-/** Small local preferences and score records; game rules remain in the shared core. */
+/** Local preferences and SQLite-backed score records; game rules remain in the shared core. */
 public final class GamePreferences {
+    private static final String MIGRATION_FLAG = "records_migrated_to_sqlite";
     private final SharedPreferences store;
+    private final ScoreRecordDao scores;
 
     public GamePreferences(Context context) {
-        store = context.getApplicationContext().getSharedPreferences("sky_squad", Context.MODE_PRIVATE);
+        Context app = context.getApplicationContext();
+        store = app.getSharedPreferences("sky_squad", Context.MODE_PRIVATE);
+        scores = new SQLiteScoreRecordDao(app);
+        migrateLegacyRecords();
     }
 
     public boolean developer() { return store.getBoolean("developer", false); }
@@ -68,39 +74,24 @@ public final class GamePreferences {
         String displayName = name == null ? "" : name.trim();
         if (displayName.isEmpty()) displayName = "飞行员";
         if (displayName.length() > 24) displayName = displayName.substring(0, 24);
-        List<Record> entries = records(difficulty, developer);
         String date = new SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(new Date());
-        entries.add(new Record(UUID.randomUUID().toString(), displayName, Math.max(0, score), stage,
-                date, mode, System.currentTimeMillis()));
-        entries.sort(RECORD_ORDER);
-        saveRecords(difficulty, developer, entries);
+        Mode safeMode = mode == null ? Mode.SOLO : mode;
+        scores.insert(new ScoreRecord(displayName, Math.max(0, score), stage,
+                difficulty.name(), safeMode.name(), date, System.currentTimeMillis(), developer));
     }
 
     public synchronized List<Record> records(Difficulty difficulty, boolean developer) {
         List<Record> result = new ArrayList<>();
-        try {
-            JSONArray array = new JSONArray(store.getString(recordKey(difficulty, developer), "[]"));
-            for (int i = 0; i < array.length(); i++) {
-                JSONObject entry = array.optJSONObject(i);
-                if (entry == null) continue;
-                Mode mode;
-                try { mode = Mode.valueOf(entry.optString("mode", "SOLO")); }
-                catch (IllegalArgumentException ignored) { mode = Mode.SOLO; }
-                result.add(new Record(entry.optString("id"), entry.optString("name", "飞行员"),
-                        entry.optInt("score"), entry.optInt("stage", 1), entry.optString("date"),
-                        mode, entry.optLong("time")));
-            }
-        } catch (JSONException ignored) {
+        for (ScoreRecord record : scores.findAll(difficulty.name(), developer)) {
+            result.add(new Record(record));
         }
-        result.sort(RECORD_ORDER);
         return result;
     }
 
     public synchronized void deleteRecord(Difficulty difficulty, boolean developer, int index) {
         List<Record> entries = records(difficulty, developer);
         if (index < 0 || index >= entries.size()) return;
-        entries.remove(index);
-        saveRecords(difficulty, developer, entries);
+        scores.delete(entries.get(index).id);
     }
 
     void listen(SharedPreferences.OnSharedPreferenceChangeListener listener) {
@@ -111,18 +102,34 @@ public final class GamePreferences {
         store.unregisterOnSharedPreferenceChangeListener(listener);
     }
 
-    private void saveRecords(Difficulty difficulty, boolean developer, List<Record> records) {
-        JSONArray array = new JSONArray();
-        for (Record record : records) {
-            JSONObject entry = new JSONObject();
-            try {
-                entry.put("id", record.id).put("name", record.name).put("score", record.score)
-                        .put("stage", record.stage).put("date", record.date)
-                        .put("mode", record.mode.name()).put("time", record.time);
-                array.put(entry);
-            } catch (JSONException ignored) { /* Values above are all finite primitives or strings. */ }
+    /** Moves the old SharedPreferences JSON records into rank.db exactly once. */
+    private synchronized void migrateLegacyRecords() {
+        if (store.getBoolean(MIGRATION_FLAG, false)) return;
+        for (Difficulty difficulty : Difficulty.values()) {
+            for (boolean developer : new boolean[]{false, true}) {
+                String raw = store.getString(recordKey(difficulty, developer), null);
+                if (raw == null) continue;
+                try {
+                    JSONArray array = new JSONArray(raw);
+                    for (int i = 0; i < array.length(); i++) {
+                        JSONObject entry = array.optJSONObject(i);
+                        if (entry == null) continue;
+                        scores.insert(new ScoreRecord(
+                                entry.optString("name", "飞行员"),
+                                entry.optInt("score"),
+                                entry.optInt("stage", 1),
+                                difficulty.name(),
+                                entry.optString("mode", "SOLO"),
+                                entry.optString("date"),
+                                entry.optLong("time"),
+                                developer));
+                    }
+                } catch (JSONException ignored) {
+                    // A damaged legacy entry should not block the new database.
+                }
+            }
         }
-        store.edit().putString(recordKey(difficulty, developer), array.toString()).apply();
+        store.edit().putBoolean(MIGRATION_FLAG, true).apply();
     }
 
     private static String recordKey(Difficulty difficulty, boolean developer) {
@@ -131,20 +138,24 @@ public final class GamePreferences {
 
     private static float clamp(float value) { return Math.max(0f, Math.min(1f, value)); }
 
-    private static final Comparator<Record> RECORD_ORDER = Comparator
-            .comparingInt((Record record) -> record.score).reversed()
-            .thenComparing(Comparator.comparingLong((Record record) -> record.time).reversed());
-
     public static final class Record {
+        public final long id;
         public final String name, date;
         public final int score, stage;
         public final Mode mode;
-        private final String id;
-        private final long time;
 
-        private Record(String id, String name, int score, int stage, String date, Mode mode, long time) {
-            this.id = id; this.name = name; this.score = score; this.stage = stage;
-            this.date = date; this.mode = mode; this.time = time;
+        private Record(ScoreRecord record) {
+            id = record.id;
+            name = record.name;
+            score = record.score;
+            stage = record.stage;
+            date = record.date;
+            mode = parseMode(record.mode);
+        }
+
+        private static Mode parseMode(String value) {
+            try { return Mode.valueOf(value); }
+            catch (IllegalArgumentException | NullPointerException ignored) { return Mode.SOLO; }
         }
     }
 }
