@@ -21,12 +21,12 @@ public final class StoryView extends View implements Choreographer.FrameCallback
     private static final Typeface REGULAR = Typeface.create("sans-serif", Typeface.NORMAL);
     private static final Typeface MEDIUM = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private static final String[][] SCRIPT = {
-            {"豆丁|昨晚的风把航标吹散了，邮船全堵在港口。", "小夏|我去找。你替我看着那片海。", "豆丁|收到！前面的小飞机，好像也迷路了。"},
-            {"豆丁|第一盏亮了！下一枚落在风车那边。", "小夏|风可不小。贴着风向走，别硬撞。", "豆丁|右边有飞机绕过来了，我帮你盯着。"},
-            {"小夏|云里怎么有这么多闪光？", "豆丁|是气象无人机。先看亮光，再找空隙。", "小夏|明白。等这阵电过去，我们就穿过去。"},
-            {"豆丁|工厂还在往天上送错包裹，护盾也没关。", "小夏|那就先找开关。发光的地方，是弱点吧？", "豆丁|对！注意传送带，上面又来了一批。"},
-            {"小夏|航标找齐了。大块头怎么还在封锁航线？", "豆丁|它以为暴风雨还没停，得重启导航。", "小夏|那就让它看清楚。天已经晴了。"},
-            {"豆丁|运输舰修好了。不过，今夜得有人看机库。", "小夏|那几个小家伙又在拆门把手？", "豆丁|看监控、开灯、关好门。到早晨就交班！"}
+            {"任务|海邮港的航标失效了。", "目标|击落敌机，坚持 60 秒。", "提示|敌机会从屏幕两侧进入。"},
+            {"任务|把补给送过风车原野。", "目标|清理敌机，坚持 60 秒。", "提示|侧风会推动飞机，注意走位。"},
+            {"任务|穿过积雨云海。", "目标|避开电云，坚持 60 秒。", "提示|看到闪光就绕开。"},
+            {"任务|潜入星灯工厂。", "目标|护盾张开时攻击发光弱点。", "提示|传送带会不断送来增援。"},
+            {"任务|拦截中央运输舰。", "目标|击破护航机，击败运输舰。", "提示|Boss 会分阶段攻击。"},
+            {"任务|今晚值守机库。", "目标|守住监控，坚持到早上 6 点。", "提示|有异常就开灯或关门。"}
     };
 
     private final int stage;
@@ -46,7 +46,7 @@ public final class StoryView extends View implements Choreographer.FrameCallback
         this.stage = Math.max(1, Math.min(6, stage)); this.finished = finished;
         stageLabel = this.stage == 6 ? "番外" : "第 " + this.stage + " 关";
         setFocusable(true); setClickable(true);
-        setContentDescription("关卡剧情。轻点继续，右上角跳过。");
+        setContentDescription("关卡说明。点击继续，右上角跳过。");
         paint.setTypeface(REGULAR);
         paint.setTextSize(21);
         for (String beat : SCRIPT[this.stage - 1]) {
@@ -96,7 +96,7 @@ public final class StoryView extends View implements Choreographer.FrameCallback
         paint.setTextSize(13); canvas.drawText(stageLabel, 30, 42, paint);
         paint.setTextSize(30); canvas.drawText(StageCatalog.get(stage).title, 30, 82, paint);
         paint.setColor(0xEEFFFFFF); canvas.drawRoundRect(368, 22, 454, 67, 21, 21, paint);
-        paint.setColor(INK); paint.setTextSize(16); canvas.drawText("跳过  ›", 385, 51, paint);
+        paint.setColor(INK); paint.setTextSize(16); canvas.drawText("跳过 ›", 389, 51, paint);
         drawDialogue(canvas);
         for (int i = 0; i < 3; i++) {
             paint.setColor(0xFFDADFD9); canvas.drawRoundRect(184 + i * 39, 763, 211 + i * 39, 768, 3, 3, paint);
@@ -269,7 +269,7 @@ public final class StoryView extends View implements Choreographer.FrameCallback
         canvas.save(); canvas.translate(0, slide);
         paint.setColor(0xFFFFFFFF); canvas.drawRoundRect(23, 566, 457, 738, 25, 25, paint);
         paint.setAlpha(Math.round(255 * fade));
-        paint.setColor(speakers[beat].equals("小夏") ? RED : 0xFF528B6F);
+        paint.setColor(speakers[beat].equals("提示") ? 0xFF528B6F : RED);
         paint.setAlpha(Math.round(255 * fade));
         paint.setTextSize(17); paint.setTypeface(MEDIUM);
         canvas.drawText(speakers[beat], 48, 599, paint);
@@ -278,7 +278,7 @@ public final class StoryView extends View implements Choreographer.FrameCallback
         float y = 633;
         for (String line : lines.get(beat)) { canvas.drawText(line, 48, y, paint); y += 29; }
         paint.setColor(0xFF8A9699); paint.setAlpha(Math.round(255 * fade)); paint.setTextSize(12);
-        canvas.drawText("轻点继续  ›", 353, 719, paint); paint.setAlpha(255);
+        canvas.drawText("点击继续 ›", 365, 719, paint); paint.setAlpha(255);
         canvas.restore();
     }
 

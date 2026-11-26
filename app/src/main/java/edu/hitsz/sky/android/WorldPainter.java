@@ -60,7 +60,7 @@ final class WorldPainter {
         for (GameState.Body effect : state.effects) paintEffect(canvas, effect, lowEffects);
         if (state.freezeSeconds > 0) {
             paint.setColor(0x1553b8d0); canvas.drawRect(0, 0, 480, 800, paint);
-            text(canvas, "慢一点，也挺好", 240, 41, 16, INK, Paint.Align.CENTER);
+            text(canvas, "慢动作", 240, 41, 16, INK, Paint.Align.CENTER);
         }
         if (state.notice != null && !state.notice.isEmpty()) {
             rounded(canvas, 64, 70, 416, 109, 16, 0xeef8f3e8);
@@ -180,7 +180,7 @@ final class WorldPainter {
             paint.setColor(((int) (effect.age * 9) & 1) == 0 ? 0x66ef5b4c : 0x22ef5b4c);
             canvas.drawRect(effect.x - Math.max(20, effect.radius), 0,
                     effect.x + Math.max(20, effect.radius), 800, paint);
-            text(canvas, "注意落雷", effect.x, 125, 15, INK, Paint.Align.CENTER);
+            text(canvas, "落雷警告", effect.x, 125, 15, INK, Paint.Align.CENTER);
         } else if (effect.kind == 4) {
             paint.setColor(0x6653b8d0);
             float radius = effect.radius * (1 - progress * .6f);
@@ -212,7 +212,7 @@ final class WorldPainter {
             rounded(canvas, 48, 13, 432, 33, 10, 0xddf8f3e8);
             rounded(canvas, 52, 17, 52 + 376f * Math.max(0, body.hp) / Math.max(1, body.maxHp),
                     29, 6, body.hp * 2 <= body.maxHp ? AircraftArt.RED : AircraftArt.BLUE);
-            text(canvas, body.hp * 2 <= body.maxHp ? "有点急了！" : "拦路的大块头", 240, 56,
+            text(canvas, body.hp * 2 <= body.maxHp ? "Boss 狂暴" : "Boss", 240, 56,
                     14, INK, Paint.Align.CENTER);
             break;
         }

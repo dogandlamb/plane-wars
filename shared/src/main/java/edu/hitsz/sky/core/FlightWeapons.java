@@ -36,11 +36,11 @@ final class FlightWeapons {
                         world.damageEnemy(i, enemy.kind == 4 ? 45 : enemy.kind == 3 ? 55 : 110, pilot.id);
                     }
                 }
-                world.notice("冲击波！"); break;
+                world.notice("冲击波"); break;
             case 1:
                 pilot.invulnerable = Math.max(pilot.invulnerable, 4);
-                world.notice("护盾撑住了 · 4秒"); break;
-            case 2: world.dash(pilot); world.notice("冲过去！"); break;
+                world.notice("护盾 · 4 秒"); break;
+            case 2: world.dash(pilot); world.notice("冲刺"); break;
             case 3:
                 world.effect(4, pilot.id, pilot.x, pilot.y, 65);
                 for (int i = state.enemies.size() - 1; i >= 0; i--) {
@@ -51,7 +51,7 @@ final class FlightWeapons {
                     GameState.Body shot = state.shots.get(i);
                     if (shot.owner < 0 && Math.abs(shot.x - pilot.x) < 65 && shot.y < pilot.y) world.battle.bullets.remove(shot);
                 }
-                world.notice("光波开路！"); break;
+                world.notice("激光"); break;
             default: break;
         }
     }
@@ -59,7 +59,7 @@ final class FlightWeapons {
     void bomb(GameState.Pilot pilot) {
         if (pilot.bombs <= 0 && !state.developer) return;
         if (!state.developer) pilot.bombs--;
-        detonate(pilot); world.notice("轰！弹幕清空了。");
+        detonate(pilot); world.notice("炸弹清屏。");
     }
 
     void detonate(GameState.Pilot pilot) {

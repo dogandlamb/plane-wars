@@ -39,7 +39,7 @@ public class Enemy extends Aircraft {
         if (!isCollidable()) return;
         hp -= amount;
         if (kind == 4 && hp <= maxHp / 2 && (flags & 2) == 0) {
-            flags |= 2; combat.notice("它换了个飞法！留心下一轮。");
+            flags |= 2; combat.notice("Boss 进入下一阶段。");
             combat.effect(3, -1, x, y, 90);
             if (!combat.endless()) phaseProtectedUntil = combat.elapsed() + combat.config.value("boss.phaseProtection");
         }

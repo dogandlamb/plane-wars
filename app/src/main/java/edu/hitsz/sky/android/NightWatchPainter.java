@@ -44,7 +44,7 @@ final class NightWatchPainter {
         box(canvas, 232, 70, 242, 225, 3, 0xff6f8a95);
         text(canvas, "机库值班室",240,43,22,INK);
         box(canvas, 170,260,310,291,11,0xfff5e4b7);
-        text(canvas, "夜班 · 请轻声",240,281,13,INK);
+        text(canvas, "夜班",240,281,13,INK);
         doorway(canvas, night, 18, 334, true, time);
         doorway(canvas, night, 350, 334, false, time);
         paint.setColor(0xffa5b8b7);canvas.drawRect(0,558,480,800,paint);
@@ -53,13 +53,13 @@ final class NightWatchPainter {
         art.robot(canvas, 240, 437, .95f, 0xfff4bd64, (float)Math.sin(time*1.7f)*3);
         box(canvas, 126, 594, 354, 711, 18, 0xff334856);
         box(canvas, 138, 606, 342, 695, 11, night.energy > 0 ? 0xffb9d8cc : 0xff7a8a89);
-        text(canvas, night.energy > 0 ? "豆丁的监控平板" : "电量用完了",240,644,16,INK);
+        text(canvas, night.energy > 0 ? "监控平板" : "电量用完了",240,644,16,INK);
         text(canvas, "CAM 01 · 02 · 03",240,675,13,0xff537267);
         paint.setColor(0xffeef0df);canvas.drawCircle(240,703,3,paint);
-        text(canvas, "拿起平板，看一眼朋友们",240,752,15,INK);
+        text(canvas, "打开监控查看情况",240,752,15,INK);
         boolean close = false;
         for(float progress:night.intruders) if(progress > .78f) close=true;
-        text(canvas, close ? "有朋友到门口啦，看看两边" : "门和灯不用时，记得关掉",240,788,14,INK);
+        text(canvas, close ? "门口有动静，检查两侧" : "不用时关掉门和灯",240,788,14,INK);
     }
 
     private void doorway(Canvas canvas, GameState.Night night, float x, float y, boolean left, float time) {
@@ -97,14 +97,14 @@ final class NightWatchPainter {
         paint.setColor(0x1192a795);paint.setStrokeWidth(1);
         for(int y=140;y<548;y+=13)canvas.drawLine(47,y,427,y,paint);
         canvas.restoreToCount(save);
-        text(canvas,progress>.78f?"到门口了":"正在溜达",240,574,18,INK);
+        text(canvas,progress>.78f?"即将到达":"移动中",240,574,18,INK);
         text(canvas,night.routes[camera]==0?"← 左侧通道":"右侧通道 →",240,598,13,0xff58756f);
         for(int i=0;i<3;i++) {
             float x=106+i*130;
             box(canvas,x-51,620,x+51,660,10,i==camera?0xff78ae9f:0xffdce6d6);
             text(canvas,"0"+(i+1)+" "+ROOMS[i],x,646,12,INK);
         }
-        text(canvas,"豆丁 · 值班终端",240,713,14,0xffd4e0de);
+        text(canvas,"值班终端",240,713,14,0xffd4e0de);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(2);paint.setColor(0xff9cb7b8);
         canvas.drawCircle(410,711,9,paint);paint.setStyle(Paint.Style.FILL);
         box(canvas,-9,450,18,606,11,0xffefc8a3);

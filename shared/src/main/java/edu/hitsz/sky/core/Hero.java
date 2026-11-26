@@ -55,22 +55,22 @@ public final class Hero extends GameState.Pilot {
         if (hp == 0) {
             downed = true; invulnerable = 0;
             combat.effect(0, id, x, y, 34);
-            combat.notice(combat.cooperative() ? "队友需要帮助，靠近停留就能救援。" : "飞机需要修一修。再来一次吧！");
+            combat.notice(combat.cooperative() ? "队友倒地，靠近停留可救援。" : "飞机已被击落。");
         }
     }
     private void receivePickup(String tag) {
         combat.effect(2, id, x, y, 27);
         switch (tag) {
-            case "pickup.repair": hp = Math.min(maxHp, hp + Math.round(config.value(tag + ".health"))); combat.notice("修好了，继续飞！"); break;
+            case "pickup.repair": hp = Math.min(maxHp, hp + Math.round(config.value(tag + ".health"))); combat.notice("修复完成。"); break;
             case "pickup.spread": case "pickup.ring":
                 weapon = tag.equals("pickup.spread") ? 1 : 2;
                 weaponSeconds = config.value("pickup.weapon.duration");
-                combat.notice(weapon == 1 ? "三路火力 · 5秒" : "环形火力 · 5秒"); break;
+                combat.notice(weapon == 1 ? "三路火力 · 5 秒" : "环形火力 · 5 秒"); break;
             case "pickup.bomb":
                 bombs = Math.min(Math.round(config.value(tag + ".maximum")), bombs + 1);
-                combat.detonate(this); combat.notice("炸弹清屏！头目和王牌更结实些。"); break;
+                combat.detonate(this); combat.notice("炸弹清屏。Boss 和王牌受到的伤害较低。"); break;
             case "pickup.freeze":
-                combat.freeze(config.value(tag + ".duration")); combat.notice("冻结 · 5秒（头目免疫，王牌减速）"); break;
+                combat.freeze(config.value(tag + ".duration")); combat.notice("冻结 · 5 秒（Boss 免疫，王牌减速）"); break;
             default: throw new IllegalArgumentException("Unknown pickup: " + tag);
         }
     }

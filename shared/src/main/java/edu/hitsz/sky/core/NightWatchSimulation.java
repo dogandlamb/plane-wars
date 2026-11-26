@@ -13,7 +13,7 @@ final class NightWatchSimulation implements BattleEngine.Simulation {
         this.state = state; random = new Random(seed);
         state.night = night;
         night.routes[0] = 0; night.routes[1] = 1; night.routes[2] = random.nextInt(2);
-        state.notice = "拿起平板看监控，朋友到门口时再关门。";
+        state.notice = "打开监控查看情况，有人到门口时关门。";
     }
 
     @Override public void accept(InputCommand command) {
@@ -40,14 +40,14 @@ final class NightWatchSimulation implements BattleEngine.Simulation {
             night.leftDoor = false; night.rightDoor = false;
             night.leftLight = false; night.rightLight = false;
             night.tabletOpen = false;
-            state.notice = "平板没电了，留意两边的门口。";
+            state.notice = "平板没电了，注意两侧门口。";
         }
         for (int i = 0; i < 3; i++) updateVisitor(i, seconds);
         if (state.phase == Phase.RUNNING && state.elapsed >= StageCatalog.get(6).duration) {
             night.hour = 6; state.phase = Phase.VICTORY;
             state.score = 2000 + Math.round(night.energy * 10);
             for (GameState.Pilot pilot : state.pilots) pilot.score = state.score;
-            state.notice = "天亮了！豆丁：早餐我请。";
+            state.notice = "天亮了，值班结束。";
         }
     }
 
@@ -62,15 +62,15 @@ final class NightWatchSimulation implements BattleEngine.Simulation {
         if (night.tabletOpen && night.camera == visitor && night.energy > 0) pace *= .55f;
         if (light && progress > .66f) pace = -.065f;
         progress = Math.max(0, progress + pace * seconds);
-        if (progress > .78f && !light) state.notice = left ? "左边有朋友来啦。" : "右边有朋友来啦。";
+        if (progress > .78f && !light) state.notice = left ? "左侧有人接近。" : "右侧有人接近。";
         if (progress >= 1f) {
             if (door || state.developer) {
                 progress = .02f; wait[visitor] = 7 + random.nextFloat() * 8;
                 if (visitor == 2) night.routes[visitor] = random.nextInt(2);
-                state.notice = "门外安静下来了，开门省点电。";
+                state.notice = "门外没人了，开门省电。";
             } else {
                 state.phase = Phase.DEFEAT;
-                state.notice = "机器人把值班室开成了派对。明晚再来！";
+                state.notice = "值班失败，请重试。";
             }
         }
         night.intruders[visitor] = Math.min(1, progress);

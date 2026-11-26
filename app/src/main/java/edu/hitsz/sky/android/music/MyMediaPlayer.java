@@ -17,7 +17,7 @@ public final class MyMediaPlayer implements AutoCloseable {
             R.raw.music_0, R.raw.music_1, R.raw.music_boss,
             R.raw.music_travelers_encore, R.raw.music_hopes_and_dreams, R.raw.music_undertale};
     private static final String[] NAMES = {
-            "海风来信", "云上追逐", "运输舰出发",
+            "主界面", "战斗", "Boss",
             "Travelers’ Encore", "Hopes and Dreams（五周年混音）", "Undertale"};
 
     private final Context context;

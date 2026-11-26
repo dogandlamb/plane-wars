@@ -54,24 +54,24 @@ final class LobbyPanel extends ScrollView {
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(24), dp(14), dp(24), dp(24));
         addView(content);
-        back = button("‹ 返回基地", actions::back);
-        heading = title("一起出发", 30);
-        title("同一 Wi-Fi 可由一台手机开房；异地联机请连接公网服务器。", 14);
+        back = button("‹ 返回", actions::back);
+        heading = title("双人联机", 30);
+        title("同一 Wi-Fi 下可由一台手机创建房间；异地联机需连接公网服务器。", 14);
         name = field("你的名字", connectionPreferences.getString("name", "飞行员"));
         name.setSingleLine(true);
         name.setFilters(new InputFilter[]{new InputFilter.LengthFilter(16)});
         difficulty = spinner(new String[]{"轻松", "标准", "挑战"});
         difficulty.setSelection(preferences.difficulty().ordinal());
-        mode = spinner(new String[]{"合作闯关", "比分对战"});
+        mode = spinner(new String[]{"合作", "对战"});
         stage = spinner(new String[]{"1 · 海邮港"});
         refreshStages();
         difficulty.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             public void onItemSelected(AdapterView<?> parent, View view, int position, long id) { refreshStages(); }
             public void onNothingSelected(AdapterView<?> parent) { }
         });
-        title(preferences.developer() ? "开发者房间 · 无限生命与技能" : "选择已经解锁的航线", 13);
-        localHost = button("在这台手机开房", () -> actions.hostLocally(options(), pilotName()));
-        title("连接已有服务器", 19);
+        title(preferences.developer() ? "开发者房间：无限生命和技能" : "选择已解锁的关卡", 13);
+        localHost = button("在本机创建房间", () -> actions.hostLocally(options(), pilotName()));
+        title("连接服务器", 19);
         address = field("服务器地址，例如 192.168.1.8", connectionPreferences.getString("host", ""));
         address.setSingleLine(true);
         address.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -87,20 +87,20 @@ final class LobbyPanel extends ScrollView {
         roomInfo.setPadding(dp(18), dp(18), dp(18), dp(18));
         roomInfo.setBackground(background(0xffffffff));
         create = button("创建房间", () -> actions.create(options()));
-        code = field("朋友的房间码", "");
+        code = field("房间码", "");
         code.setSingleLine(true);
         join = button("加入房间", () -> actions.join(code.getText().toString().trim()));
-        launch = button("都到齐了，出发", actions::start);
+        launch = button("开始游戏", actions::start);
         disconnected("尚未连接");
     }
 
     private void connect(Actions actions) {
         int number;
         try { number = Integer.parseInt(port.getText().toString()); }
-        catch (NumberFormatException error) { setStatus("端口填 1 到 65535 的数字"); return; }
+        catch (NumberFormatException error) { setStatus("端口需为 1–65535"); return; }
         String host = address.getText().toString().trim();
         if (host.isEmpty() || number < 1 || number > 65535) {
-            setStatus("检查一下服务器地址和端口");
+            setStatus("请填写服务器地址和端口");
             return;
         }
         String pilot = pilotName();
@@ -162,7 +162,7 @@ final class LobbyPanel extends ScrollView {
         if (!joined) {
             roomInfo.setText("");
             showForm();
-            setStatus("已连接，可以创建或加入房间");
+            setStatus("已连接，可创建或加入房间");
             return;
         }
         for (int i = 0; i < content.getChildCount(); i++) {
@@ -175,12 +175,12 @@ final class LobbyPanel extends ScrollView {
             pilots.append(player);
         }
         roomInfo.setText("房间 " + lobby.code + "\n\n" + pilots + "\n\n"
-                + (lobby.options.mode == Mode.COOP ? "合作闯关" : "比分对战") + " · " + lobby.options.difficulty.label
+                + (lobby.options.mode == Mode.COOP ? "合作" : "对战") + " · " + lobby.options.difficulty.label
                 + "\n第 " + lobby.options.stage + " 关 · " + StageCatalog.get(lobby.options.stage).title
                 + (lobby.options.developer ? "\n开发者模式" : ""));
         launch.setVisibility(lobby.host ? VISIBLE : GONE);
         launch.setEnabled(lobby.host && lobby.players.size() == 2);
-        String hint = lobby.players.size() < 2 ? "把房间码告诉朋友，等 TA 过来" : lobby.host ? "人齐了，随时可以出发" : "等房主按下出发";
+        String hint = lobby.players.size() < 2 ? "把房间码发给对方，等待加入" : lobby.host ? "人数已满，可以开始" : "等待房主开始";
         setStatus(localAddress.isEmpty() ? hint : localAddress + "\n" + hint);
         post(() -> smoothScrollTo(0, 0));
     }

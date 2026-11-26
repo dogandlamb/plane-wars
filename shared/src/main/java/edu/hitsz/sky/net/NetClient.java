@@ -92,7 +92,7 @@ public final class NetClient implements AutoCloseable {
 
     private void enqueue(Packet packet) {
         if (!running) return;
-        if (!commands.offer(packet)) { reportQueueError("操作太快了，请稍等一下"); return; }
+        if (!commands.offer(packet)) { reportQueueError("操作过于频繁，请稍后再试"); return; }
         wake();
     }
     private void reportQueueError(String error) { queueError = error; wake(); }
@@ -121,7 +121,7 @@ public final class NetClient implements AutoCloseable {
             }
         } catch (IOException error) { fail(connectionMessage(error)); }
         catch (InterruptedException interrupted) { Thread.currentThread().interrupt(); close(); }
-        catch (RuntimeException problem) { fail("联机回调出错，请重新进房"); }
+        catch (RuntimeException problem) { fail("联机出错，请重新进入房间"); }
     }
 
     private void readLoop() {
@@ -140,7 +140,7 @@ public final class NetClient implements AutoCloseable {
                 }
             }
         } catch (IOException problem) { fail(connectionMessage(problem)); }
-        catch (RuntimeException problem) { fail("联机回调出错，请重新进房"); }
+        catch (RuntimeException problem) { fail("联机出错，请重新进入房间"); }
     }
 
     private void fail(String reason) {
@@ -159,9 +159,9 @@ public final class NetClient implements AutoCloseable {
     private static String connectionMessage(IOException problem) {
         if (problem instanceof SocketTimeoutException) return "连接超时，请检查网络和服务器地址";
         if (problem instanceof SSLException) return "安全连接失败，请检查服务器证书和域名";
-        if (problem instanceof ConnectException) return "没连上服务器，请确认房主已开房、端口可访问";
+        if (problem instanceof ConnectException) return "无法连接服务器，请检查地址和端口";
         if (problem instanceof UnknownHostException) return "找不到服务器，请检查地址";
-        if (problem instanceof EOFException || problem instanceof SocketException) return "连接断开了，回大厅再约一局吧";
+        if (problem instanceof EOFException || problem instanceof SocketException) return "连接已断开，请返回大厅";
         String message = problem.getMessage();
         return message == null || message.isEmpty() ? "连接中断，请重新进入房间" : message;
     }

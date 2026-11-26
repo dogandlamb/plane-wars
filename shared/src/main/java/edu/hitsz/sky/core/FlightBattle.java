@@ -45,7 +45,7 @@ final class FlightBattle implements AutoCloseable {
         result = new BattleResult(state, phase, reason, scores.getTotalScore(), values);
         state.phase = phase;
         if (phase == Phase.VICTORY) state.notice = state.stage == 5
-                ? "航线恢复！大块头，跟我们回家。" : "航标找到了，下一站见！";
+                ? "Boss 已击败。" : "关卡完成。";
         terminalFrame = currentSnapshot();
         // Legacy consumers still require final hero values. These are detached, not live heroes.
         terminalFrame.shots.clear(); terminalFrame.enemies.clear();

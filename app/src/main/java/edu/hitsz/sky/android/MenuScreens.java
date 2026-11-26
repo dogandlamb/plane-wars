@@ -54,37 +54,37 @@ public final class MenuScreens {
 
     public View home() {
         LinearLayout page = page();
-        TextView stamp = text("SKY SQUAD  /  飞机大战", 12, MUTED, true);
+        TextView stamp = text("AIRCRAFT WAR  /  2026", 12, MUTED, true);
         stamp.setLetterSpacing(.12f);
         page.addView(stamp);
-        page.addView(text("晴空小队", 38, INK, true), gap(10));
-        page.addView(text("航线乱了。一起把天空找回来。", 15, MUTED, false), gap(6));
+        page.addView(text("飞机大战", 38, INK, true), gap(10));
+        page.addView(text("经典竖版射击 · 5 关战役", 15, MUTED, false), gap(6));
         page.addView(new HomeSky(context), new LinearLayout.LayoutParams(-1, dp(206)));
-        page.addView(button("开始冒险", RED, Color.WHITE, actions::showCampaign), gap(8));
+        page.addView(button("开始游戏", RED, Color.WHITE, actions::showCampaign), gap(8));
         LinearLayout pair = row();
-        pair.addView(button("双人出发", BLUE, INK, actions::showOnline), weighted(1, 0));
-        pair.addView(button("无尽飞行", 0xFFE6EBDD, INK,
+        pair.addView(button("双人联机", BLUE, INK, actions::showOnline), weighted(1, 0));
+        pair.addView(button("无尽模式", 0xFFE6EBDD, INK,
                 () -> actions.startSolo(1, preferences.difficulty(), true)), weighted(1, 10));
         page.addView(pair, gap(10));
         LinearLayout links = row();
-        links.addView(button("飞行记录", Color.WHITE, INK, actions::showScores), weighted(1, 0));
+        links.addView(button("排行榜", Color.WHITE, INK, actions::showScores), weighted(1, 0));
         links.addView(button("设置", Color.WHITE, INK, actions::showSettings), weighted(1, 10));
         page.addView(links, gap(10));
-        page.addView(button("音乐电台", 0xFFE6EBDD, INK, actions::showRadio), gap(10));
-        TextView footer = text(preferences.developer() ? "开发者模式已开启 · 随时去机库逛逛"
-                : "拖动飞机移动 · 自动开火 · 技能随手放", 12, MUTED, false);
+        page.addView(button("音乐", 0xFFE6EBDD, INK, actions::showRadio), gap(10));
+        TextView footer = text(preferences.developer() ? "开发者模式已开启"
+                : "拖动移动 · 自动开火 · 点击技能", 12, MUTED, false);
         footer.setGravity(Gravity.CENTER);
         page.addView(footer, gap(22));
         return scroll(page);
     }
 
     public View campaign() {
-        LinearLayout page = headedPage("选择航线", "五片空域，一趟冒险。" );
+        LinearLayout page = headedPage("选择关卡", "共 5 关，通关后解锁下一关。");
         page.addView(difficultyPicker(actions::showCampaign), gap(18));
         Difficulty difficulty = preferences.difficulty();
         int unlocked = preferences.unlocked(difficulty);
-        String[] descriptions = {"找回海面上的第一盏航标", "借着风向穿过风车原野", "看准电云的亮光再通过",
-                "绕开护盾，找准发光的弱点", "登上运输舰，让航线重新亮起"};
+        String[] descriptions = {"击落敌机，守住港口。", "穿过侧风，清理敌机。", "避开电云，坚持 60 秒。",
+                "攻击护盾的发光弱点。", "击败运输舰。"};
         for (int stage = 1; stage <= 5; stage++) {
             StageCatalog.Stage data = StageCatalog.get(stage);
             boolean available = StageCatalog.available(stage, unlocked, preferences.developer());
@@ -99,33 +99,33 @@ public final class MenuScreens {
             heading.addView(names, weighted(1, 0));
             card.addView(heading);
             if (preferences.cleared(stage, difficulty)) {
-                card.addView(text("已通关  ✓", 12, GREEN, true), gap(10));
+                card.addView(text("已通关", 12, GREEN, true), gap(10));
             }
             final int selected = stage;
             LinearLayout controls = row();
-            Button enter = button(available ? "出发" : "先通过上一关", available ? BLUE : 0xFFE2E4DF,
+            Button enter = button(available ? "开始" : "未解锁", available ? BLUE : 0xFFE2E4DF,
                     available ? INK : MUTED, () -> actions.startSolo(selected, difficulty, false));
             enter.setEnabled(available);
             controls.addView(enter, weighted(1.5f, 0));
-            if (available) controls.addView(button("看故事", CREAM, INK,
+            if (available) controls.addView(button("剧情", CREAM, INK,
                     () -> actions.replayStory(selected)), weighted(1, 8));
             card.addView(controls, gap(12));
             page.addView(card, gap(12));
         }
         {
             LinearLayout extra = card();
-            extra.addView(text("番外  ·  机库夜班", 20, INK, true));
-            extra.addView(text("拿起平板看监控，守到早晨交班。", 14, MUTED, false), gap(6));
-            extra.addView(button("今晚我值班", GREEN, INK,
+            extra.addView(text("番外：机库夜班", 20, INK, true));
+            extra.addView(text("守住监控，坚持到早上 6 点。", 14, MUTED, false), gap(6));
+            extra.addView(button("开始值班", GREEN, INK,
                     () -> actions.startSolo(6, difficulty, false)), gap(12));
-            extra.addView(button("看故事", CREAM, INK, () -> actions.replayStory(6)), gap(8));
+            extra.addView(button("剧情", CREAM, INK, () -> actions.replayStory(6)), gap(8));
             page.addView(extra, gap(12));
         }
         return scroll(page);
     }
 
     public View settings() {
-        LinearLayout page = headedPage("设置", "调到顺手，就出发。" );
+        LinearLayout page = headedPage("设置", "调整声音和操作。");
         LinearLayout sound = card();
         sound.addView(text("声音", 19, INK, true));
         sound.addView(toggle("静音", preferences.muted(), preferences::setMuted), gap(8));
@@ -133,17 +133,17 @@ public final class MenuScreens {
         addVolume(sound, "音效", preferences.sfxVolume(), preferences::setSfxVolume);
         page.addView(sound, gap(20));
         LinearLayout feel = card();
-        feel.addView(text("手感与画面", 19, INK, true));
+        feel.addView(text("操作与画面", 19, INK, true));
         feel.addView(toggle("震动反馈", preferences.vibration(), preferences::setVibration), gap(8));
         feel.addView(toggle("丰富特效", preferences.effects(), preferences::setEffects));
-        feel.addView(text("关掉丰富特效，可以少一点粒子和震屏。", 12, MUTED, false));
+        feel.addView(text("关闭后减少粒子和震屏。", 12, MUTED, false));
         page.addView(feel, gap(12));
         LinearLayout developer = card();
         developer.addView(toggle("开发者模式", preferences.developer(), preferences::setDeveloper));
-        developer.addView(text("自由选关 · 无限生命与技能", 13, MUTED, false), gap(4));
-        developer.addView(text("开发者成绩单独保存，联机时整间房一起启用。", 12, MUTED, false), gap(8));
+        developer.addView(text("可选任意关卡，生命和技能无限。", 13, MUTED, false), gap(4));
+        developer.addView(text("开发者成绩单独记录，联机时全房间生效。", 12, MUTED, false), gap(8));
         page.addView(developer, gap(12));
-        TextView credit = text("晴空小队\n原创图形与合成音乐 · 电台另收录三首曲目", 12, MUTED, false);
+        TextView credit = text("飞机大战 · 原创图形与音乐", 12, MUTED, false);
         credit.setGravity(Gravity.CENTER);
         page.addView(credit, gap(24));
         return scroll(page);
@@ -153,14 +153,14 @@ public final class MenuScreens {
         LinearLayout page = (LinearLayout) LayoutInflater.from(context)
                 .inflate(R.layout.screen_scores, null);
         LinearLayout header = page.findViewById(R.id.rank_header);
-        addHeader(header, "飞行记录", "每一趟，都算数。");
+        addHeader(header, "排行榜", "按得分从高到低排列。");
         header.addView(difficultyPicker(actions::showScores), gap(18));
 
         LinearLayout tabs = row();
-        tabs.addView(button("正式记录", developerScores ? Color.WHITE : BLUE, INK, () -> {
+        tabs.addView(button("正常成绩", developerScores ? Color.WHITE : BLUE, INK, () -> {
             developerScores = false; actions.showScores();
         }), weighted(1, 0));
-        tabs.addView(button("开发者", developerScores ? BLUE : Color.WHITE, INK, () -> {
+        tabs.addView(button("开发者成绩", developerScores ? BLUE : Color.WHITE, INK, () -> {
             developerScores = true; actions.showScores();
         }), weighted(1, 8));
         header.addView(tabs, gap(10));
@@ -169,7 +169,7 @@ public final class MenuScreens {
         final boolean dev = developerScores;
         List<GamePreferences.Record> records = preferences.records(difficulty, dev);
         if (records.isEmpty()) {
-            header.addView(text("还没有飞行记录 · 先去飞一趟，回来再看。", 15, MUTED, false), gap(20));
+            header.addView(text("还没有记录，先玩一局吧。", 15, MUTED, false), gap(20));
         }
         ListView list = page.findViewById(R.id.lv_rank);
         list.setAdapter(new RankAdapter(context, records, position -> {
@@ -295,10 +295,10 @@ public final class MenuScreens {
 
     static String modeName(Mode mode) {
         switch (mode) {
-            case COOP: return "双人合作";
-            case VERSUS: return "比分对战";
-            case ENDLESS: return "无尽飞行";
-            default: return "冒险";
+            case COOP: return "合作";
+            case VERSUS: return "对战";
+            case ENDLESS: return "无尽";
+            default: return "闯关";
         }
     }
 
@@ -306,7 +306,7 @@ public final class MenuScreens {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path wing = new Path();
         private boolean attached;
-        HomeSky(Context context) { super(context); setContentDescription("晴空中飞过的红色小飞机"); }
+        HomeSky(Context context) { super(context); setContentDescription("红色飞机"); }
         @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); attached = true; invalidate(); }
         @Override protected void onDetachedFromWindow() { attached = false; super.onDetachedFromWindow(); }
         @Override protected void onDraw(Canvas canvas) {

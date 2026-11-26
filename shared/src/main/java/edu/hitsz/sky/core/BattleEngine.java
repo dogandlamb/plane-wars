@@ -20,7 +20,7 @@ public final class BattleEngine implements AutoCloseable {
         BattleConfig config = BattleConfig.loadDefault();
         HeroManager heroes = new HeroManager(state.pilots, stage == 6 ? null : events, count, new EntityIds(), config);
         for (int i = 0; i < count; i++) {
-            heroes.create(i, i == 0 ? "小夏" : "阿蓝", count == 1 ? 240 : 180 + i * 120, 680, developer);
+            heroes.create(i, i == 0 ? "红机" : "蓝机", count == 1 ? 240 : 180 + i * 120, 680, developer);
         }
         flight = stage == 6 ? null : new FlightBattle(state, events, heroes);
         simulation = flight == null ? new NightWatchSimulation(state, seed) : new FlightSimulation(state, seed, flight);

@@ -17,13 +17,13 @@ public final class StageCatalog {
     }
 
     private static final List<Stage> CAMPAIGN = Collections.unmodifiableList(Arrays.asList(
-            new Stage(1, "海邮港", "跟紧航标，先把第一封信送到。", 60f, 0xff63bed0),
-            new Stage(2, "风车原野", "侧风来了！留心两翼的快递机。", 60f, 0xff8cbe87),
-            new Stage(3, "积雨云海", "看到闪光就绕开，云里可不止有雨。", 60f, 0xff8e9ccf),
-            new Stage(4, "星灯工厂", "等护盾张开，再给运输线让条路。", 60f, 0xffd7a5b8),
-            new Stage(5, "中央运输舰", "航标到齐了。把大块头带回家！", 60f, 0xffe6ac69)
+            new Stage(1, "海邮港", "击落敌机，守住港口。", 60f, 0xff63bed0),
+            new Stage(2, "风车原野", "穿过侧风，清理敌机。", 60f, 0xff8cbe87),
+            new Stage(3, "积雨云海", "避开电云，坚持 60 秒。", 60f, 0xff8e9ccf),
+            new Stage(4, "星灯工厂", "护盾张开时攻击发光弱点。", 60f, 0xffd7a5b8),
+            new Stage(5, "中央运输舰", "击破护航机，击败运输舰。", 60f, 0xffe6ac69)
     ));
-    private static final Stage NIGHT = new Stage(6, "机库夜班", "豆丁说今晚很安静。你最好看一眼监控。", 240f, 0xff7797b6);
+    private static final Stage NIGHT = new Stage(6, "机库夜班", "守住监控，坚持到早上 6 点。", 240f, 0xff7797b6);
 
     private StageCatalog() { }
     public static List<Stage> all() { return CAMPAIGN; }

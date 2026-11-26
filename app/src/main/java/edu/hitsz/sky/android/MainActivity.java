@@ -116,7 +116,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         leaveSession(); stage=number;difficulty=selected;mode=endless?Mode.ENDLESS:Mode.SOLO;
         final long version=sessionVersion;
         if(!StageCatalog.available(number,preferences.unlocked(selected),preferences.developer())) {
-            toast("先完成前面的航线吧");showCampaign();return;
+            toast("先通关前面的关卡");showCampaign();return;
         }
         playStory(number,()->{
             if(version!=sessionVersion)return;
@@ -181,11 +181,11 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         LinearLayout body=new LinearLayout(this);body.setOrientation(LinearLayout.VERTICAL);
         int padding=dp(22);body.setPadding(padding,padding,padding,padding);
         TextView summary=new TextView(this);summary.setTextSize(18);
-        summary.setText((stage==6?"机库夜班":"第"+stage+"关 · "+StageCatalog.get(stage).title)+"\n得分 "+frame.score+
-                (rival==null?"":"\n朋友得分 "+rival.score)+(frame.developer?"\n开发者记录":""));body.addView(summary);
-        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("飞行员名字");
+        summary.setText((stage==6?"番外：机库夜班":"第 "+stage+" 关："+StageCatalog.get(stage).title)+"\n得分 "+frame.score+
+                (rival==null?"":"\n对方得分 "+rival.score)+(frame.developer?"\n开发者模式":""));body.addView(summary);
+        EditText name=new EditText(this);name.setSingleLine(true);name.setHint("输入名字");
         name.setText(getSharedPreferences("sky-profile",MODE_PRIVATE).getString("name","飞行员"));body.addView(name);
-        CheckBox save=new CheckBox(this);save.setText("记到排行榜");save.setChecked(true);body.addView(save);
+        CheckBox save=new CheckBox(this);save.setText("保存到排行榜");save.setChecked(true);body.addView(save);
         Runnable record=()->{
             if(scoreHandled)return;
             scoreHandled=true;
@@ -193,24 +193,23 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             getSharedPreferences("sky-profile",MODE_PRIVATE).edit().putString("name",pilot).apply();
             if(save.isChecked())preferences.record(pilot,frame.score,stage,difficulty,frame.developer,mode);
         };
-        String title=cleared?(stage==5?"航线恢复了！":stage==6?"早安，机库！":"这一程，完成！"):
-                (stage==6?"机器人来串门了":"再试一次？");
-        if(mode==Mode.VERSUS && rival!=null)title=frame.score==rival.score?"这回打平了":frame.score>rival.score?"这回你领先":"下回再比！";
+        String title=cleared?(stage==5?"全部通关":stage==6?"值班结束":"通关"):"任务失败";
+        if(mode==Mode.VERSUS && rival!=null)title=frame.score==rival.score?"平局":frame.score>rival.score?"你赢了":"你输了";
         AlertDialog.Builder dialog=new AlertDialog.Builder(this).setTitle(title).setView(body).setCancelable(false)
-                .setNegativeButton("返回基地",(d,w)->{record.run();showHome();});
+                .setNegativeButton("返回主菜单",(d,w)->{record.run();showHome();});
         boolean nextStage=cleared&&stage<5&&(mode!=Mode.VERSUS||rival!=null&&rival.phase==Phase.VICTORY);
         if(online)dialog.setPositiveButton(nextStage?"下一关":"再来一局",(d,w)->{
             record.run();
             if(network==null){showOnline();return;}
             waitingTransition=true;
-            showTransitionWait("等朋友准备好，一起出发");
+            showTransitionWait("等待对方准备");
             network.ready();
         });
         else {
-            dialog.setPositiveButton(cleared && stage<5 && mode!=Mode.ENDLESS?"下一关":"再飞一次",(d,w)->{
+            dialog.setPositiveButton(cleared && stage<5 && mode!=Mode.ENDLESS?"下一关":"重新开始",(d,w)->{
                 record.run();startSolo(cleared&&stage<5&&mode!=Mode.ENDLESS?stage+1:stage,difficulty,mode==Mode.ENDLESS);
             });
-            if(cleared && stage==5)dialog.setNeutralButton("看看结局",(d,w)->{
+            if(cleared && stage==5)dialog.setNeutralButton("查看结局",(d,w)->{
                 record.run();showEnding();
             });
         }
@@ -219,14 +218,14 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     private void dismissResult(){if(resultDialog!=null){resultDialog.dismiss();resultDialog=null;}}
     private void showTransitionWait(String message){
         dismissResult();
-        resultDialog=new AlertDialog.Builder(this).setTitle("准备出发").setMessage(message)
-                .setCancelable(false).setNegativeButton("返回基地",(d,w)->showHome()).create();
+        resultDialog=new AlertDialog.Builder(this).setTitle("等待中").setMessage(message)
+                .setCancelable(false).setNegativeButton("返回主菜单",(d,w)->showHome()).create();
         resultDialog.show();
     }
     private void showEnding() {
-        new AlertDialog.Builder(this).setTitle("下一趟，明天见")
-                .setMessage("小夏：五枚航标，一个没少。\n豆丁：航线恢复，今天可以准点收工了。\n小夏：那机库谁看着？\n豆丁：……我已经替你报名了。\n\n航线页里，还能去机库值个夜班。")
-                .setCancelable(false).setPositiveButton("回基地",(d,w)->showHome()).show();
+        new AlertDialog.Builder(this).setTitle("全部通关")
+                .setMessage("五关全部完成。\n隐藏关「机库夜班」已解锁，可在关卡页进入。")
+                .setCancelable(false).setPositiveButton("返回主菜单",(d,w)->showHome()).show();
     }
     private static int effectSound(int kind) {
         if(kind==2)return SoundRack.PICKUP;
@@ -242,15 +241,15 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     private void openPauseDialog() {
         if(background || destroyed || ended || waitingTransition || pauseDialog!=null)return;
         boolean canRetry=!online||(roomHost&&latest!=null);
-        String[] choices=canRetry?new String[]{"继续飞行","重打这一关","音乐电台","声音设置","返回基地"}:
-                new String[]{"继续飞行","音乐电台","声音设置","返回基地"};
-        pauseDialog=new AlertDialog.Builder(this).setTitle(roomPaused&&!pauseReason.isEmpty()?pauseReason:"歇一会儿")
+        String[] choices=canRetry?new String[]{"继续游戏","重新开始","音乐","声音","返回主菜单"}:
+                new String[]{"继续游戏","音乐","声音","返回主菜单"};
+        pauseDialog=new AlertDialog.Builder(this).setTitle(roomPaused&&!pauseReason.isEmpty()?pauseReason:"暂停")
                 .setItems(choices,(dialog,index)->{
                     pauseDialog=null;
                     if(!canRetry&&index>0)index++;
                     if(index==0)resumeGame();
                     else if(index==1){
-                        if(online&&network!=null){waitingTransition=true;showTransitionWait("正在重打这一关……");network.retry();}
+                        if(online&&network!=null){waitingTransition=true;showTransitionWait("正在重新开始……");network.retry();}
                         else startSolo(stage,difficulty,mode==Mode.ENDLESS);
                     }
                     else if(index==2)showRadio(true);
@@ -267,9 +266,9 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     @Override public void showRadio(){showRadio(false);}
     private void showRadio(boolean returnToPause) {
         TextView track=new TextView(this);track.setText(sound.trackName());track.setTextSize(20);track.setPadding(dp(22),dp(16),dp(22),dp(16));
-        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("音乐电台").setView(track)
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("音乐").setView(track)
                 .setPositiveButton("下一首",null).setNegativeButton("上一首",null)
-                .setNeutralButton("收起",(d,w)->{if(returnToPause)openPauseDialog();}).create();
+                .setNeutralButton("关闭",(d,w)->{if(returnToPause)openPauseDialog();}).create();
         dialog.setOnShowListener(d->{
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{sound.nextTrack();track.setText(sound.trackName());});
             dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{sound.previousTrack();track.setText(sound.trackName());});
@@ -281,8 +280,8 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         mute.setOnCheckedChangeListener((button,checked)->{preferences.setMuted(checked);sound.refresh();});
         volumeSlider(box,"音乐",preferences.bgmVolume(),value->{preferences.setBgmVolume(value);sound.refresh();});
         volumeSlider(box,"音效",preferences.sfxVolume(),value->{preferences.setSfxVolume(value);sound.refresh();});
-        new AlertDialog.Builder(this).setTitle("声音设置").setView(box).setCancelable(false)
-                .setPositiveButton("好了",(d,w)->openPauseDialog()).show();
+        new AlertDialog.Builder(this).setTitle("声音").setView(box).setCancelable(false)
+                .setPositiveButton("确定",(d,w)->openPauseDialog()).show();
     }
     private interface VolumeChange {void change(float value);}
     private void volumeSlider(LinearLayout box,String label,float value,VolumeChange change) {
@@ -301,7 +300,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             public void hostLocally(RoomOptions options,String name){
                 if(!keepRoomConnection())return;
                 long attempt=connectionSerial.incrementAndGet();
-                pendingCreate=options;lobbyPanel.connecting("正在开房……");
+                pendingCreate=options;lobbyPanel.connecting("正在创建房间……");
                 connections.execute(()->{
                     try {
                         RoomServer server=hostedServer;
@@ -322,7 +321,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
                         stopRoomConnection();
                         NetClient abandoned=network;network=null;
                         if(abandoned!=null)abandoned.close();
-                        lobbyPanel.disconnected("开房失败："+readable(error));
+                        lobbyPanel.disconnected("创建房间失败："+readable(error));
                     });}
                 });
             }
@@ -341,7 +340,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         try{RoomConnectionService.start(this);return true;}
         catch(RuntimeException error){
             android.util.Log.w("Sky-room","Unable to keep the room connection active",error);
-            toast("暂时不能保留房间，请回到游戏后再试");return false;
+            toast("无法保持房间连接，请稍后再试");return false;
         }
     }
     private void stopRoomConnection(){
@@ -375,7 +374,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
                 playStory(stage,()->{
                     if(!currentConnection(version,attempt))return;
                     buildSurface(mode==Mode.VERSUS?0:playerId);
-                    surface.setConnectionLabel("等朋友准备好……");
+                    surface.setConnectionLabel("等待对方准备……");
                     if(network!=null)network.ready();
                 });
             });}
@@ -385,7 +384,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             });}
             public void onError(String message){runOnUiThread(()->{
                 if(!currentConnection(version,attempt))return;
-                if(waitingTransition&&resultDialog!=null){resultDialog.setTitle("这次没能出发");resultDialog.setMessage(message);}
+                if(waitingTransition&&resultDialog!=null){resultDialog.setTitle("连接失败");resultDialog.setMessage(message);}
                 networkError(message,version);
             });}
             public void onDisconnected(String message){runOnUiThread(()->{
@@ -398,8 +397,8 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
                 if(online && (!ended||waitingTransition)){
                     ended=true;waitingTransition=false;dismissResult();
                     if(pauseDialog!=null){pauseDialog.dismiss();pauseDialog=null;}
-                    resultDialog=new AlertDialog.Builder(MainActivity.this).setTitle("连接断开了")
-                        .setMessage(message).setCancelable(false).setPositiveButton("回大厅",(d,w)->showOnline()).create();
+                    resultDialog=new AlertDialog.Builder(MainActivity.this).setTitle("连接已断开")
+                        .setMessage(message).setCancelable(false).setPositiveButton("返回大厅",(d,w)->showOnline()).create();
                     resultDialog.show();
                 }
             });}
@@ -440,7 +439,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             for(java.net.InetAddress address:Collections.list(network.getInetAddresses()))
                 if(address instanceof Inet4Address && !address.isLoopbackAddress()){
                     if(result.length()>0)result.append(" / ");result.append(address.getHostAddress());
-                }}catch(Exception ignored){return "在手机网络设置中查看本机地址";}
+                }}catch(Exception ignored){return "请在网络设置中查看本机地址";}
         return result.length()==0?"本机":result.toString();
     }
     @Override protected void onPause(){

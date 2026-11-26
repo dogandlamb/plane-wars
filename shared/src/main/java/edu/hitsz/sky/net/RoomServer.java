@@ -109,15 +109,15 @@ public final class RoomServer implements AutoCloseable {
             Room room = rooms.get(code);
             if (room == null) { peer.error("没找到这个房间，请核对房间码"); return; }
             synchronized (room) {
-                if (room.members[1] != null || room.flow.storySent) { peer.error("房间已经满员或已经出发"); return; }
+                if (room.members[1] != null || room.flow.storySent) { peer.error("房间已满员或已开始"); return; }
                 room.members[1] = peer; peer.room = room; peer.slot = 1;
                 sendLobby(room.members[0], room); sendLobby(peer, room);
             }
         }
     }
     private void beginStory(Room room, Peer peer) {
-        if (peer.slot != 0) { peer.error("等房主点出发"); return; }
-        if (room.members[1] == null) { peer.error("还差一位飞行员"); return; }
+        if (peer.slot != 0) { peer.error("等待房主开始"); return; }
+        if (room.members[1] == null) { peer.error("还差一名玩家"); return; }
         if (room.flow.beginStory()) room.sendStory();
     }
     private void ready(Room room, Peer peer) {
@@ -130,24 +130,24 @@ public final class RoomServer implements AutoCloseable {
             room.engines[1] = new BattleEngine(options.stage, options.difficulty, options.mode, options.developer, options.seed);
         }
         if (room.flow.paused()) room.sendPaused(room.flow.hasSuspendedMember()
-                ? "有飞行员暂时离开了，等他回来再出发" : "飞行已暂停，准备好后继续");
+                ? "有玩家暂时离开，等待返回" : "游戏已暂停，准备后继续");
         room.sendFrames();
     }
     private void pause(Room room, Peer peer, boolean paused) {
         if (!room.flow.storySent || room.flow.finished) return;
         room.flow.pause(paused);
-        room.sendPaused(room.flow.hasSuspendedMember() ? "有飞行员暂时离开了，等他回来再出发"
-                : paused ? peer.name + "暂停了游戏" : "继续飞行");
+        room.sendPaused(room.flow.hasSuspendedMember() ? "有玩家暂时离开，等待返回"
+                : paused ? peer.name + " 暂停了游戏" : "继续游戏");
         if (room.flow.running) room.sendFrames();
     }
     private void suspend(Room room, Peer peer, boolean suspended) {
         room.flow.suspend(peer.slot, suspended);
         if (!room.flow.running || room.flow.finished) return;
-        room.sendPaused(room.flow.paused() ? "飞行暂歇，等大家回来再继续" : "继续飞行");
+        room.sendPaused(room.flow.paused() ? "游戏已暂停，等待返回" : "继续游戏");
         room.sendFrames();
     }
     private void retry(Room room, Peer peer) {
-        if (peer.slot != 0) { peer.error("等房主重新出发"); return; }
+        if (peer.slot != 0) { peer.error("等待房主重新开始"); return; }
         if (!room.flow.running) return;
         room.flow.retry(); room.sendStory();
     }
@@ -183,7 +183,7 @@ public final class RoomServer implements AutoCloseable {
                 } catch (RuntimeException failure) {
                     room.flow.running = false;
                     System.err.println("Sky-room simulation stopped: " + failure.getClass().getSimpleName());
-                    room.broadcast(Packet.text(WireCodec.END, "本局中断了，回大厅再开一局吧"));
+                    room.broadcast(Packet.text(WireCodec.END, "本局已中断，请返回大厅"));
                 }
             }
         }
@@ -208,7 +208,7 @@ public final class RoomServer implements AutoCloseable {
                     if (member == null || member == peer) continue;
                     member.room = null;
                     member.frame.set(null);
-                    member.offer(Packet.text(WireCodec.END, peer.name + "离开了，回大厅再约一局吧"));
+                    member.offer(Packet.text(WireCodec.END, peer.name + " 已离开房间"));
                 }
             }
         }
@@ -267,7 +267,7 @@ public final class RoomServer implements AutoCloseable {
         }
         void waitForRival(GameState state) {
             if (state.phase != Phase.RUNNING) {
-                state.phase = Phase.RUNNING; state.notice = "本轮已完成，等另一位飞行员";
+                state.phase = Phase.RUNNING; state.notice = "本轮完成，等待另一名玩家";
             }
         }
     }

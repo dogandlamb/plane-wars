@@ -37,7 +37,7 @@ final class FlightDirector {
             }
         }
         world.battle.enemies.update(context);
-        if (state.stage == 2 && WorldMath.crossed(state.elapsed, seconds, 14)) world.notice(wind() < 0 ? "侧风向左，稳住机翼。" : "侧风向右，稳住机翼。");
+        if (state.stage == 2 && WorldMath.crossed(state.elapsed, seconds, 14)) world.notice(wind() < 0 ? "侧风向左，注意修正位置。" : "侧风向右，注意修正位置。");
         if (state.stage == 3 && !bossPresent && WorldMath.crossed(state.elapsed, seconds, 18)) {
             warn(65 + world.random.nextFloat() * 350, "hostile.23");
         }
@@ -71,11 +71,11 @@ final class FlightDirector {
         if (!introduced[kind]) {
             introduced[kind] = true;
             switch (kind) {
-                case 2: world.notice("两翼来客！快递机喜欢走折线。"); break;
-                case 3: world.notice("王牌不怕一发炸弹，冰冻也只能减速。"); break;
-                case 5: world.notice("护盾有开合，等它露出空隙。"); break;
-                case 6: world.notice("运输机还带着小伙伴，别让它们散开。"); break;
-                case 7: world.notice("雷云先闪后落，离开亮起的航道。"); break;
+                case 2: world.notice("两翼出现敌机，注意折线移动。"); break;
+                case 3: world.notice("王牌免疫炸弹，冰冻只能减速。"); break;
+                case 5: world.notice("护盾会开合，等待空隙。"); break;
+                case 6: world.notice("运输机会放出护航机。"); break;
+                case 7: world.notice("雷云先闪光再落雷，离开亮区。"); break;
                 default: break;
             }
         }
@@ -126,7 +126,7 @@ final class FlightDirector {
         int health = state.mode == Mode.ENDLESS ? 650 + state.stage * 210 + repeatBonus : 360 + state.stage * 65;
         boss.hp = Math.round(health * state.difficulty.healthScale * team);
         boss.maxHp = boss.hp;
-        world.notice(bossName() + "来了！先看清它的航线。");
+        world.notice(bossName() + "出现，注意攻击。");
     }
 
     private String bossName() {

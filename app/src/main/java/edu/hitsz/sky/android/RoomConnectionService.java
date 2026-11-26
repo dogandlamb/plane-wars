@@ -35,8 +35,8 @@ public final class RoomConnectionService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_sky)
-                .setContentTitle("晴空小队 · 联机中")
-                .setContentText("房间还在，点这里继续飞。")
+                .setContentTitle("飞机大战 · 联机中")
+                .setContentText("房间仍在，点击返回游戏。")
                 .setContentIntent(open)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOnlyAlertOnce(true)

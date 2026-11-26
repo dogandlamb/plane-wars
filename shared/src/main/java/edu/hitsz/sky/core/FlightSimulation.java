@@ -51,7 +51,7 @@ final class FlightSimulation implements BattleEngine.Simulation {
     @Override public void step(float seconds) {
         state.freezeSeconds = Math.max(0, state.freezeSeconds - seconds);
         noticeSeconds -= seconds;
-        if (noticeSeconds <= 0) state.notice = director.bossPresent() ? "找到空隙，再靠近一点。" : stage.subtitle;
+        if (noticeSeconds <= 0) state.notice = director.bossPresent() ? "Boss 出现，注意躲避。" : stage.subtitle;
         GameObjectUpdateContext objectUpdate = new GameObjectUpdateContext(seconds, state.freezeSeconds > 0,
                 state.stage == 2 ? director.wind() : 0);
         battle.effects.update(objectUpdate);
@@ -134,7 +134,7 @@ final class FlightSimulation implements BattleEngine.Simulation {
             pilot.reviveProgress = WorldMath.clamp(pilot.reviveProgress + seconds * (near ? 1f / 2.2f : -.18f), 0, 1);
             if (pilot.reviveProgress >= 1) {
                 pilot.downed = false; pilot.hp = 55; pilot.invulnerable = 3.5f; pilot.reviveProgress = 0;
-                notice("接住啦！继续一起飞。"); effect(2, pilot.id, pilot.x, pilot.y, 30);
+                notice("救援成功。"); effect(2, pilot.id, pilot.x, pilot.y, 30);
             }
         }
     }

@@ -15,7 +15,7 @@ public final class RoomOptions {
             throw new IllegalArgumentException("请选择一至六关");
         }
         if (difficulty == null || (mode != Mode.COOP && mode != Mode.VERSUS)) {
-            throw new IllegalArgumentException("请选择合作或比分对战");
+            throw new IllegalArgumentException("请选择合作或对战");
         }
         this.stage = stage; this.difficulty = difficulty; this.mode = mode;
         this.developer = developer; this.seed = seed;

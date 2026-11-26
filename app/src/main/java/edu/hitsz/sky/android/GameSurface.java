@@ -196,7 +196,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                 current.motion.fraction(System.nanoTime()), lowEffects, animationTime, localPlayer);
         else {
             canvas.drawColor(0xffc9e9ed);
-            text(canvas, "准备出发…", 240, 400, 26, INK, Paint.Align.CENTER, true);
+            text(canvas, "准备开始…", 240, 400, 26, INK, Paint.Align.CENTER, true);
         }
         canvas.restoreToCount(save);
         if (state != null && state.night == null && state.mode != Mode.ENDLESS) {
@@ -217,10 +217,10 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
         if (cachedStage != stage || cachedDifficulty != difficulty || cachedDeveloper != developer || cachedMode != mode) {
             cachedStage = stage; cachedDifficulty = difficulty; cachedDeveloper = developer;
             cachedMode = mode;
-            stageTitle = mode == Mode.ENDLESS ? "无尽飞行" : StageCatalog.get(stage).title;
-            stageDetail = stage == 6 ? "番外 · 夜班伙伴" : mode == Mode.ENDLESS ? "持续飞行" : "第 " + stage + " 关";
+            stageTitle = mode == Mode.ENDLESS ? "无尽模式" : StageCatalog.get(stage).title;
+            stageDetail = stage == 6 ? "番外：机库夜班" : mode == Mode.ENDLESS ? "持续战斗" : "第 " + stage + " 关";
             if (state != null && state.difficulty != null && stage != 6) stageDetail += " · " + state.difficulty.label;
-            if (developer) stageDetail += " · 开发者";
+            if (developer) stageDetail += " · 开发者模式";
         }
         text(canvas, stageTitle, dp(16), dp(30), dp(20), INK, Paint.Align.LEFT, true);
         text(canvas, stageDetail, dp(17), dp(50), dp(11), 0xff61737d, Paint.Align.LEFT, false);
@@ -278,7 +278,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                 text(canvas, rivalText, getWidth() - dp(17), dp(95), dp(12),
                         INK, Paint.Align.RIGHT, true);
             } else if (state.mode == Mode.COOP) {
-                text(canvas, "一起飞", getWidth() - dp(17), dp(95), dp(12),
+                text(canvas, "合作", getWidth() - dp(17), dp(95), dp(12),
                         INK, Paint.Align.RIGHT, true);
             }
         }
@@ -318,7 +318,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
             text(canvas, value, box.centerX(), box.top + dp(45),
                     dp(11), unavailable ? 0xff71808a : INK, Paint.Align.CENTER, false);
         }
-        text(canvas, "拖动飞行 · 两指可以同时放技能", getWidth() * .5f, getHeight() - dp(10),
+        text(canvas, "拖动移动 · 两指可同时放技能", getWidth() * .5f, getHeight() - dp(10),
                 dp(10), 0xff71808a, Paint.Align.CENTER, false);
     }
 
@@ -334,7 +334,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                     + "，左灯" + (night.leftLight ? "亮着" : "关闭") + "，右灯" + (night.rightLight ? "亮着" : "关闭"));
         }
         button(canvas, tabletButton, night.tabletOpen ? 0xffb9dedb : 0xffcbdde8, night.tabletOpen);
-        text(canvas, night.energy <= 0 ? "平板没电了" : night.tabletOpen ? "收起平板  ↓" : "拿起平板看监控  ↑",
+        text(canvas, night.energy <= 0 ? "平板没电了" : night.tabletOpen ? "关闭监控  ↓" : "打开监控  ↑",
                 tabletButton.centerX(), tabletButton.centerY() + dp(5), dp(14), INK, Paint.Align.CENTER, true);
         for (int i = 0; i < 3; i++) {
             RectF box = nightButtons[i]; boolean selected = night.tabletOpen && night.camera == i;
@@ -351,7 +351,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
             text(canvas, (i == 0 || i == 3) ? (active ? "已关闭" : "开着") : (active ? "亮着" : "已关灯"),
                     box.centerX(), box.top + dp(43), dp(11), 0xff61737d, Paint.Align.CENTER, false);
         }
-        text(canvas, "门和灯会用电，记得轮流看看监控。", getWidth() * .5f, getHeight() - dp(12),
+        text(canvas, "门和灯会耗电，注意电量。", getWidth() * .5f, getHeight() - dp(12),
                 dp(10), 0xff71808a, Paint.Align.CENTER, false);
     }
 
