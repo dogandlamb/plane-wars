@@ -1,5 +1,7 @@
 package edu.hitsz.sky.android;
 
+import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -21,10 +23,16 @@ final class WorldPainter {
     private final RectF rect = new RectF();
     private final Path path = new Path();
     private final AircraftArt art = new AircraftArt();
+    private final ImageManager images;
+    private final RectF sprite = new RectF();
     private final Typeface typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD);
     private String lastNotice = "", clippedNotice = "";
 
-    WorldPainter() { paint.setTypeface(typeface); paint.setStrokeCap(Paint.Cap.ROUND); }
+    WorldPainter(Context context) {
+        images = new ImageManager(context);
+        paint.setTypeface(typeface);
+        paint.setStrokeCap(Paint.Cap.ROUND);
+    }
 
     void paintWorld(Canvas canvas, GameState state, SnapshotMotion.Frame motion, float fraction,
                     boolean lowEffects, float animationTime, int localPlayer) {
@@ -67,12 +75,17 @@ final class WorldPainter {
 
     private void paintEnemy(Canvas canvas, GameState.Body enemy, float x, float y, float time) {
         if (enemy.kind == 4) {
-            art.boss(canvas, x, y, Math.max(48, enemy.radius),
-                    enemy.hp * 2 <= enemy.maxHp, time);
+            if (!drawSprite(canvas, images.boss(), x, y, Math.max(96, enemy.radius * 2.6f))) {
+                art.boss(canvas, x, y, Math.max(48, enemy.radius),
+                        enemy.hp * 2 <= enemy.maxHp, time);
+            }
         } else {
             int color = ENEMY_COLORS[Math.max(0, Math.min(enemy.kind, ENEMY_COLORS.length - 1))];
-            art.plane(canvas, x, y, Math.max(14, enemy.radius * 1.25f),
-                    color, true, enemy.kind, time);
+            if (!drawSprite(canvas, images.enemy(enemy.kind), x, y,
+                    Math.max(34, enemy.radius * 2.4f))) {
+                art.plane(canvas, x, y, Math.max(14, enemy.radius * 1.25f),
+                        color, true, enemy.kind, time);
+            }
             if (enemy.kind == 5 && (enemy.flags & 1) != 0) {
                 paint.setStyle(Paint.Style.STROKE); paint.setColor(0xff6bcbcf); paint.setStrokeWidth(4);
                 canvas.drawArc(x - 32, y - 34, x + 32, y + 34,
@@ -102,8 +115,14 @@ final class WorldPainter {
         }
         boolean blink = pilot.invulnerable > 0 && ((int) (time * 12) & 1) == 0;
         if (!blink || pilot.invulnerable > 1) {
-            art.plane(canvas, x, y, 26,
-                    pilot.id == 0 ? AircraftArt.RED : AircraftArt.BLUE, false, 0, time);
+            if (!drawSprite(canvas, images.hero(), x, y, 54)) {
+                art.plane(canvas, x, y, 26,
+                        pilot.id == 0 ? AircraftArt.RED : AircraftArt.BLUE, false, 0, time);
+            } else if (pilot.id != 0) {
+                paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3);
+                paint.setColor(AircraftArt.BLUE); canvas.drawCircle(x, y, 30, paint);
+                paint.setStyle(Paint.Style.FILL);
+            }
         }
         if (pilot.invulnerable > 0) {
             paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3); paint.setColor(0xaa53b8d0);
@@ -124,6 +143,7 @@ final class WorldPainter {
 
     private void paintShot(Canvas canvas, GameState.Body shot, float x, float y) {
         boolean hostile = shot.owner < 0;
+        if (drawSprite(canvas, images.bullet(hostile), x, y, hostile ? 14 : 18)) return;
         paint.setStyle(Paint.Style.FILL); paint.setColor(hostile ? 0xffef746c : 0xfff4bd64);
         float radius = Math.max(3, shot.radius);
         if (hostile) {
@@ -299,6 +319,19 @@ final class WorldPainter {
         paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(3); paint.setColor(0x55ffffff);
         canvas.drawCircle(240, wrap(scroll * .7f, 1100) - 100, 72, paint);
         paint.setStyle(Paint.Style.FILL);
+    }
+
+    private boolean drawSprite(Canvas canvas, Bitmap bitmap, float x, float y, float size) {
+        if (bitmap == null || bitmap.isRecycled()) return false;
+        float scale = size / Math.max(bitmap.getWidth(), bitmap.getHeight());
+        float width = bitmap.getWidth() * scale, height = bitmap.getHeight() * scale;
+        sprite.set(x - width / 2, y - height / 2, x + width / 2, y + height / 2);
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColorFilter(null);
+        paint.setFilterBitmap(true);
+        canvas.drawBitmap(bitmap, null, sprite, paint);
+        paint.setFilterBitmap(false);
+        return true;
     }
 
     private void rounded(Canvas canvas, float l, float t, float r, float b, float radius, int color) {
