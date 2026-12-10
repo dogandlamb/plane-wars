@@ -7,6 +7,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
 import android.view.WindowManager;
+import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -50,11 +51,13 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     private volatile boolean destroyed;
     private boolean online, ended, background, bossMusic;
     private boolean inRoom, roomHost, roomPaused, waitingTransition, scoreHandled;
+    private boolean spectating, watchRival;
     private String pauseReason = "";
     private int stage=1, playerId, effectId=-1;
     private Difficulty difficulty=Difficulty.NORMAL;
     private Mode mode=Mode.SOLO;
     private GameState latest;
+    private GameState spectatorMain, spectatorRival;
     private RoomOptions pendingCreate;
     private String hostedAddress="";
     private volatile long sessionVersion;
@@ -106,6 +109,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         if(oldServer!=null)oldServer.close();
         online=false;ended=false;latest=null;pendingCreate=null;hostedAddress="";
         inRoom=false;roomHost=false;roomPaused=false;waitingTransition=false;scoreHandled=false;
+        spectating=false;watchRival=false;spectatorMain=null;spectatorRival=null;
     }
     @Override public void showHome(){leaveSession();screen(menus.home());homeScreen=true;sound.startMusic(false);}
     @Override public void showCampaign(){leaveSession();screen(menus.campaign());sound.startMusic(false);}
@@ -144,9 +148,50 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         screen(surface);effectId=-1;
     }
     private void onInput(InputCommand input) {
-        if(ended||waitingTransition)return;
+        if(spectating||ended||waitingTransition)return;
         if(online && network!=null)network.send(input);
         else if(local!=null)local.send(input);
+    }
+    private void buildSpectatorSurface(boolean versus) {
+        GameSurface view = new GameSurface(this);
+        view.setLowEffects(!preferences.effects());
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.addView(view, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout controls = new LinearLayout(this);
+        controls.setPadding(dp(12), 0, dp(12), dp(8));
+        Button exit = new Button(this);
+        exit.setText("退出观战");
+        exit.setOnClickListener(v -> showOnline());
+        controls.addView(exit, new LinearLayout.LayoutParams(0, -2, 1));
+        if (versus) {
+            Button switchView = new Button(this);
+            switchView.setText("切换视角");
+            switchView.setOnClickListener(v -> {
+                watchRival = !watchRival;
+                view.setFrame(null, null);
+                showSpectatorFrame();
+            });
+            controls.addView(switchView, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        page.addView(controls, new LinearLayout.LayoutParams(-1, -2));
+        screen(page);
+        surface = view;
+    }
+    private void showSpectatorFrame() {
+        GameState current = watchRival ? spectatorRival : spectatorMain;
+        GameState other = watchRival ? spectatorMain : spectatorRival;
+        if (current == null) return;
+        if (surface == null) buildSpectatorSurface(other != null);
+        String label = "观战";
+        if (other != null && !current.pilots.isEmpty()) label += " · " + current.pilots.get(0).name;
+        if (current.phase != Phase.RUNNING && (other == null || other.phase != Phase.RUNNING)) {
+            label += " · 本局已结束";
+        } else if (roomPaused) {
+            label += " · " + pauseReason;
+        }
+        surface.setConnectionLabel(label);
+        surface.setFrame(current, other);
     }
     private void acceptFrame(GameState frame,GameState rival) {
         if(destroyed || surface==null)return;
@@ -332,6 +377,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             }
             public void create(RoomOptions options){if(network!=null)network.create(options);}
             public void join(String code){if(network!=null)network.join(code);}
+            public void watch(String code){if(network!=null)network.watch(code);}
             public void start(){if(network!=null)network.start();}
             public void back(){showHome();}
         });screen(lobbyPanel);
@@ -359,6 +405,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
                 if(!currentConnection(version,attempt))return;
                 playerId=lobby.yourId;
                 inRoom=lobby.code!=null&&!lobby.code.isEmpty();roomHost=lobby.host;
+                spectating=lobby.isSpectator();
                 if(lobby.options!=null){stage=lobby.options.stage;difficulty=lobby.options.difficulty;mode=lobby.options.mode;}
                 if(lobbyPanel!=null)lobbyPanel.update(lobby,hostedAddress);
                 if(pendingCreate!=null && (lobby.code==null||lobby.code.isEmpty())) {
@@ -370,6 +417,12 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
                 if(pauseDialog!=null){pauseDialog.dismiss();pauseDialog=null;}
                 dismissResult();waitingTransition=false;scoreHandled=false;roomPaused=false;latest=null;
                 stage=options.stage;difficulty=options.difficulty;mode=options.mode;online=true;ended=false;
+                if(spectating){
+                    spectatorMain=null;spectatorRival=null;
+                    screen(lobbyPanel);
+                    lobbyPanel.setStatus("观战席 · 等待两名玩家准备就绪");
+                    return;
+                }
                 if(background&&network!=null)network.suspend(true);
                 playStory(stage,()->{
                     if(!currentConnection(version,attempt))return;
@@ -380,6 +433,11 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             });}
             public void onFrame(GameState state,GameState rival){runOnUiThread(()->{
                 if(!currentConnection(version,attempt)||waitingTransition)return;
+                if(spectating){
+                    spectatorMain=state;spectatorRival=rival;
+                    showSpectatorFrame();
+                    return;
+                }
                 if(surface!=null)surface.setConnectionLabel(roomPaused?pauseReason:"联机中");acceptFrame(state,rival);
             });}
             public void onError(String message){runOnUiThread(()->{
@@ -405,6 +463,10 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
             public void onPaused(boolean paused,String reason){runOnUiThread(()->{
                 if(!currentConnection(version,attempt))return;
                 roomPaused=paused;pauseReason=reason;
+                if(spectating){
+                    showSpectatorFrame();
+                    return;
+                }
                 if(surface==null||ended||waitingTransition)return;
                 surface.setConnectionLabel(paused?reason:"联机中");
                 if(paused&&pauseDialog!=null)pauseDialog.setTitle(reason);
@@ -445,19 +507,21 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     @Override protected void onPause(){
         background=true;
         if(local!=null)local.pause();
-        if(inRoom&&network!=null)network.suspend(true);
+        if(inRoom&&!spectating&&network!=null)network.suspend(true);
         if(sound!=null)sound.pauseMusic();super.onPause();
     }
     @Override protected void onResume(){super.onResume();background=false;
         if(sound!=null)sound.resumeMusic();
-        if(surface!=null&&!ended)openPauseDialog();
-        else if(inRoom&&network!=null)network.suspend(false);
+        if(!spectating){
+            if(surface!=null&&!ended)openPauseDialog();
+            else if(inRoom&&network!=null)network.suspend(false);
+        }
     }
     // Android 26–32 use this entry; Android 33+ use ModernBackNavigation.
     @android.annotation.SuppressLint("GestureBackNavigation")
     @Override public void onBackPressed(){navigateBack();}
     private void navigateBack(){
-        if(surface!=null&&!ended)pauseGame();else if(homeScreen)finish();else showHome();
+        if(spectating)showOnline();else if(surface!=null&&!ended)pauseGame();else if(homeScreen)finish();else showHome();
     }
     @Override protected void onDestroy(){
         destroyed=true;leaveSession();if(surface!=null)surface.dispose();

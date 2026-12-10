@@ -68,10 +68,12 @@ public final class NetClient implements AutoCloseable {
         if (options == null) { reportQueueError("请先选择关卡"); return; }
         enqueue(packet);
     }
-    public void join(String code) {
+    public void join(String code) { enterRoom(WireCodec.JOIN, code); }
+    public void watch(String code) { enterRoom(WireCodec.WATCH, code); }
+    private void enterRoom(int type, String code) {
         String value = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
         if (!value.matches("[A-Z2-9]{6}")) { reportQueueError("房间码是6位字母或数字"); return; }
-        enqueue(Packet.text(WireCodec.JOIN, value));
+        enqueue(Packet.text(type, value));
     }
     public void start() { enqueue(new Packet(WireCodec.START)); }
     public void ready() { enqueue(new Packet(WireCodec.READY)); }

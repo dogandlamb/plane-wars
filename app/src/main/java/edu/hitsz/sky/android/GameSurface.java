@@ -65,17 +65,20 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
     private final int[] cooldownSeconds = {-1, -1, -1, -1};
     private final String[] cooldownLabels = {"就绪", "就绪", "就绪", "就绪"};
 
+    GameSurface(Context context) { this(context, null); }
+
     public GameSurface(Context context, Callback callback) {
         super(context);
         this.callback = callback;
         holder = getHolder();
         holder.addCallback(this);
+        localPlayer = callback == null ? -1 : 0;
         density = context.getResources().getDisplayMetrics().density;
         worldPainter = new WorldPainter(context);
         for (int i = 0; i < skillButtons.length; i++) skillButtons[i] = new RectF();
         for (int i = 0; i < nightButtons.length; i++) nightButtons[i] = new RectF();
-        setFocusable(true); setClickable(true);
-        setContentDescription("拖动飞机移动，底部按钮释放技能，顶部可以暂停和切换音乐");
+        setFocusable(callback != null); setClickable(callback != null);
+        setContentDescription(callback == null ? "观战画面" : "拖动飞机移动，底部按钮释放技能，顶部可以暂停和切换音乐");
         paint.setStrokeCap(Paint.Cap.ROUND);
     }
 
@@ -154,7 +157,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
         float edge = dp(12), gap = dp(6);
         pauseButton.set(w - dp(108), dp(10), w - dp(64), dp(54));
         radioButton.set(w - dp(56), dp(10), w - dp(12), dp(54));
-        float controlsTop = h - dp(nightLayout ? 203 : 100);
+        float controlsTop = h - dp(callback == null ? 20 : (nightLayout ? 203 : 100));
         float availableHeight = Math.max(dp(80), controlsTop - dp(121));
         viewport.fit(edge, dp(115), Math.max(dp(80), w - edge * 2), availableHeight,
                 GameState.WIDTH, GameState.HEIGHT);
@@ -205,8 +208,10 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
                     viewport.left + viewport.width, viewport.top + viewport.height + dp(10),
                     state.elapsed / Math.max(1, duration), AircraftArt.BLUE);
         }
-        if (isNight) paintNightControls(canvas, state.night);
-        else paintSkillControls(canvas, state, findPilot(state));
+        if (callback != null) {
+            if (isNight) paintNightControls(canvas, state.night);
+            else paintSkillControls(canvas, state, findPilot(state));
+        }
     }
 
     private void paintHeader(Canvas canvas, GameState state, GameState rival) {
@@ -224,20 +229,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
         }
         text(canvas, stageTitle, dp(16), dp(30), dp(20), INK, Paint.Align.LEFT, true);
         text(canvas, stageDetail, dp(17), dp(50), dp(11), 0xff61737d, Paint.Align.LEFT, false);
-        button(canvas, pauseButton, 0xffe8e4d9, false);
-        button(canvas, radioButton, 0xffe8e4d9, false);
-        paint.setColor(INK); paint.setStrokeWidth(dp(3));
-        float px = pauseButton.centerX(), py = pauseButton.centerY();
-        canvas.drawLine(px - dp(4), py - dp(7), px - dp(4), py + dp(7), paint);
-        canvas.drawLine(px + dp(4), py - dp(7), px + dp(4), py + dp(7), paint);
-        float rx = radioButton.centerX(), ry = radioButton.centerY();
-        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
-        scratch.set(rx - dp(10), ry - dp(7), rx + dp(10), ry + dp(8));
-        canvas.drawRoundRect(scratch, dp(3), dp(3), paint);
-        canvas.drawLine(rx - dp(4), ry - dp(8), rx + dp(7), ry - dp(13), paint);
-        canvas.drawCircle(rx - dp(3), ry + dp(1), dp(3), paint);
-        canvas.drawLine(rx + dp(4), ry - dp(1), rx + dp(7), ry - dp(1), paint);
-        paint.setStyle(Paint.Style.FILL);
+        if (callback != null) paintPlayerButtons(canvas);
         if (state == null) return;
         GameState.Pilot pilot = findPilot(state);
         if (stage == 6) {
@@ -288,6 +280,23 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
             text(canvas, label, getWidth() * .5f, dp(109), dp(10),
                     0xff61737d, Paint.Align.CENTER, false);
         }
+    }
+
+    private void paintPlayerButtons(Canvas canvas) {
+        button(canvas, pauseButton, 0xffe8e4d9, false);
+        button(canvas, radioButton, 0xffe8e4d9, false);
+        paint.setColor(INK); paint.setStrokeWidth(dp(3));
+        float px = pauseButton.centerX(), py = pauseButton.centerY();
+        canvas.drawLine(px - dp(4), py - dp(7), px - dp(4), py + dp(7), paint);
+        canvas.drawLine(px + dp(4), py - dp(7), px + dp(4), py + dp(7), paint);
+        float rx = radioButton.centerX(), ry = radioButton.centerY();
+        paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(dp(2));
+        scratch.set(rx - dp(10), ry - dp(7), rx + dp(10), ry + dp(8));
+        canvas.drawRoundRect(scratch, dp(3), dp(3), paint);
+        canvas.drawLine(rx - dp(4), ry - dp(8), rx + dp(7), ry - dp(13), paint);
+        canvas.drawCircle(rx - dp(3), ry + dp(1), dp(3), paint);
+        canvas.drawLine(rx + dp(4), ry - dp(1), rx + dp(7), ry - dp(1), paint);
+        paint.setStyle(Paint.Style.FILL);
     }
 
     private void paintSkillControls(Canvas canvas, GameState state, GameState.Pilot pilot) {
@@ -356,7 +365,7 @@ public final class GameSurface extends SurfaceView implements SurfaceHolder.Call
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
-        if (disposed) return false;
+        if (disposed || callback == null) return false;
         int action = event.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             int index = event.getActionIndex();

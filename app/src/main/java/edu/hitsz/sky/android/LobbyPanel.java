@@ -29,6 +29,7 @@ final class LobbyPanel extends ScrollView {
         void connect(String address, int port, boolean tls, String name);
         void create(RoomOptions options);
         void join(String code);
+        void watch(String code);
         void start();
         void back();
     }
@@ -40,7 +41,7 @@ final class LobbyPanel extends ScrollView {
     private final EditText address, port, name, code;
     private final Spinner mode, difficulty, stage;
     private final Switch tls;
-    private final Button back, localHost, connect, launch, create, join;
+    private final Button back, localHost, connect, launch, create, join, watch;
     private boolean connected, joined;
     private int[] selectableStages = {1, 6};
 
@@ -90,6 +91,7 @@ final class LobbyPanel extends ScrollView {
         code = field("房间码", "");
         code.setSingleLine(true);
         join = button("加入房间", () -> actions.join(code.getText().toString().trim()));
+        watch = button("进入观战席", () -> actions.watch(code.getText().toString().trim()));
         launch = button("开始游戏", actions::start);
         disconnected("尚未连接");
     }
@@ -145,6 +147,7 @@ final class LobbyPanel extends ScrollView {
         connect.setEnabled(false);
         create.setEnabled(false);
         join.setEnabled(false);
+        watch.setEnabled(false);
         setStatus(message);
     }
 
@@ -162,7 +165,7 @@ final class LobbyPanel extends ScrollView {
         if (!joined) {
             roomInfo.setText("");
             showForm();
-            setStatus("已连接，可创建或加入房间");
+            setStatus("已连接，可开房、参战或观战");
             return;
         }
         for (int i = 0; i < content.getChildCount(); i++) {
@@ -180,7 +183,10 @@ final class LobbyPanel extends ScrollView {
                 + (lobby.options.developer ? "\n开发者模式" : ""));
         launch.setVisibility(lobby.host ? VISIBLE : GONE);
         launch.setEnabled(lobby.host && lobby.players.size() == 2);
-        String hint = lobby.players.size() < 2 ? "把房间码发给对方，等待加入" : lobby.host ? "人数已满，可以开始" : "等待房主开始";
+        String hint;
+        if (lobby.isSpectator()) hint = "你在观战席，等待开局";
+        else if (lobby.players.size() < 2) hint = "把房间码发给对方，等待加入";
+        else hint = lobby.host ? "人数已满，可以开始" : "等待房主开始";
         setStatus(localAddress.isEmpty() ? hint : localAddress + "\n" + hint);
         post(() -> smoothScrollTo(0, 0));
     }
@@ -194,6 +200,7 @@ final class LobbyPanel extends ScrollView {
         connect.setEnabled(true);
         create.setEnabled(connected && !joined);
         join.setEnabled(connected && !joined);
+        watch.setEnabled(connected && !joined);
         post(() -> smoothScrollTo(0, 0));
     }
 

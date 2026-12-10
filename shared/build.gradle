@@ -33,6 +33,7 @@ tasks.register('verifyNetworkContracts', JavaExec) {
     'verifyRoomContinuation': 'RoomContinuationSocketTest',
     'verifyRoomWaitingPause': 'RoomWaitingPauseTest',
     'verifyRoomDeadlines': 'RoomSecurityDeadlineTest',
+    'verifyRoomSpectators': 'RoomSpectatorSocketTest',
     'verifyRoomTerminalTransitions': 'RoomTerminalSocketTest'
 ].each { taskName, entry ->
     tasks.register(taskName, JavaExec) {
@@ -48,7 +49,8 @@ tasks.named('check') {
     dependsOn 'verifyBattleLifecycle'
     dependsOn 'verifyMinuteCampaign'
     dependsOn verifyCore, verifyCodec, verifyRooms, verifyNetworkContracts,
-        'verifyRoomLifecycle', 'verifyProtocolExtensions', 'verifyRoomContinuation', 'verifyRoomWaitingPause', 'verifyRoomDeadlines'
+        'verifyRoomLifecycle', 'verifyProtocolExtensions', 'verifyRoomContinuation', 'verifyRoomWaitingPause',
+        'verifyRoomDeadlines', 'verifyRoomSpectators'
 }
 
 tasks.register('verifyCollisions', JavaExec) {

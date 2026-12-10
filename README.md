@@ -27,6 +27,8 @@ Android 8.0 及以上可安装。拖动飞机会自动开火，下方按钮释�
 
 同一 Wi-Fi 或热点下，一台手机点“一起出发 → 在这台手机开房”，另一台输入房主显示的地址与端口，连接后输入六位房间码。两人到齐由房主出发。也可以运行附带的独立服务器，见 [服务端说明](server/README.md)。
 
+用当前源码构建的客户端连接服务器后，也可以输入同一个房间码并选“进入观战席”。开局前可等待，开局后可直接看当前对局。比分对战可切换两位玩家的视角。观战者独立于两个游戏席，房主端或独立服务端也需包含观战功能。
+
 可运行 `./gradlew.bat :server:jar` 构建独立服务端，再执行 `java -jar server/build/libs/sky-room-server.jar --port 8888`。
 
 每一关都等双方看完过场才计时。通关后双方确认进入下一关；失败后双方确认重试。战斗开始后，房主也可以从暂停菜单重打当前关，房间和队友都会保留。任何一方切后台都会暂停，队友不能解除对方的后台暂停。掉线会明确结束本局，可以重新连接。
@@ -57,6 +59,6 @@ Android 构建需要 JDK 21、Android SDK 36，首次构建还需要下载 Gradl
 
 发布构建通过环境变量提供 `AIRCRAFT_KEYSTORE_PATH`、`AIRCRAFT_STORE_PASSWORD`、`AIRCRAFT_KEY_ALIAS`、`AIRCRAFT_KEY_PASSWORD`，再运行 `./gradlew.bat :app:assembleRelease`。不提供签名变量时仍能构建未签名 release；`assembleDebug` 可直接安装。签名私钥和密码不在工程包中。
 
-仓库的 `release/SkySquad-2.1.apk` 是这份源码对应的正式签名成品，clone 后即可安装，校验值见 `release/SHA256SUMS.txt`。它是唯一有意保留的构建成品，不是缓存。自行构建的调试包使用本机调试签名；重新生成相同发布签名需要原私钥，不能从公开源码恢复。完整构建说明见 [BUILDING.md](BUILDING.md)。
+仓库保留正式签名的 `release/SkySquad-2.1.apk`，clone 后即可安装，校验值见 `release/SHA256SUMS.txt`。体验新增的观战功能请从当前源码构建。自行构建的调试包使用本机调试签名；重新生成相同发布签名需要原私钥，不能从公开源码恢复。完整构建说明见 [BUILDING.md](BUILDING.md)。
 
 飞机、场景、机器人和界面使用本项目的原创矢量绘制；三首循环音乐、七种音效由 `tools/synthesize_audio.py` 生成，没有使用任天堂或 FNAF 的角色、商标和素材。新增三首电台曲目从用户提供的 MP4 中提取，主界面也可打开电台。来源见 [音乐说明](docs/music-sources.md)，这些录音不属于项目原创素材。

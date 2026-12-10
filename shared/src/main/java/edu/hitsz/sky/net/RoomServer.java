@@ -69,12 +69,18 @@ public final class RoomServer implements AutoCloseable {
         switch (packet.type) {
             case WireCodec.PING: peer.offer(new Packet(WireCodec.PONG)); return;
             case WireCodec.CREATE: create(peer, packet.options); return;
-            case WireCodec.JOIN: join(peer, packet.text); return;
+            case WireCodec.JOIN: enterRoom(peer, packet.text, false); return;
+            case WireCodec.WATCH: enterRoom(peer, packet.text, true); return;
             case WireCodec.START: case WireCodec.READY: case WireCodec.INPUT: case WireCodec.PAUSE:
             case WireCodec.SUSPEND: case WireCodec.RETRY:
                 Room room = peer.room;
                 if (room == null) { peer.error("请先创建或加入房间"); return; }
                 synchronized (room) {
+                    if (peer.room != room) return;
+                    if (peer.slot == Lobby.SPECTATOR_ID) {
+                        peer.error("观战席只能观看战斗");
+                        return;
+                    }
                     if (packet.type == WireCodec.START) beginStory(room, peer);
                     else if (packet.type == WireCodec.READY) ready(room, peer);
                     else if (packet.type == WireCodec.PAUSE) pause(room, peer, packet.flag);
@@ -103,15 +109,24 @@ public final class RoomServer implements AutoCloseable {
             peer.room = room; peer.slot = 0; rooms.put(code, room); sendLobby(peer, room);
         }
     }
-    private void join(Peer peer, String code) {
+    private void enterRoom(Peer peer, String code, boolean spectator) {
         synchronized (roomsLock) {
             if (peer.room != null) { peer.error("已经在房间里了"); return; }
             Room room = rooms.get(code);
             if (room == null) { peer.error("没找到这个房间，请核对房间码"); return; }
             synchronized (room) {
+                if (spectator) {
+                    peer.slot = Lobby.SPECTATOR_ID;
+                    peer.room = room;
+                    room.spectators.add(peer);
+                    sendLobby(peer, room);
+                    if (room.flow.storySent) room.sendStoryToSpectator(peer);
+                    return;
+                }
                 if (room.members[1] != null || room.flow.storySent) { peer.error("房间已满员或已开始"); return; }
                 room.members[1] = peer; peer.room = room; peer.slot = 1;
                 sendLobby(room.members[0], room); sendLobby(peer, room);
+                for (Peer observer : room.spectators) sendLobby(observer, room);
             }
         }
     }
@@ -200,16 +215,19 @@ public final class RoomServer implements AutoCloseable {
     private void peerGone(Peer peer) {
         peers.remove(peer);
         synchronized (roomsLock) {
-            Room room = peer.room; peer.room = null;
+            Room room = peer.room;
             if (room == null) return;
             synchronized (room) {
+                peer.room = null;
+                if (room.spectators.remove(peer)) return;
                 rooms.remove(room.code); room.flow.running = false;
+                String message = peer.name + " 已离开房间";
                 for (Peer member : room.members) {
                     if (member == null || member == peer) continue;
-                    member.room = null;
-                    member.frame.set(null);
-                    member.offer(Packet.text(WireCodec.END, peer.name + " 已离开房间"));
+                    room.endFor(member, message);
                 }
+                for (Peer observer : room.spectators) room.endFor(observer, message);
+                room.spectators.clear();
             }
         }
     }
@@ -236,26 +254,55 @@ public final class RoomServer implements AutoCloseable {
         final String code;
         final RoomLifecycle flow;
         final Peer[] members = new Peer[2];
+        final Set<Peer> spectators = new HashSet<>();
         final BattleEngine[] engines = new BattleEngine[2];
+        Packet lastFrame, pauseStatus;
         long clockTicks;
         Room(String code, RoomOptions options) { this.code = code; this.flow = new RoomLifecycle(options); }
-        void broadcast(Packet packet) { for (Peer member : members) if (member != null) member.offer(packet); }
+        void broadcast(Packet packet) {
+            for (Peer member : members) if (member != null) member.offer(packet);
+            for (Peer observer : spectators) observer.offer(packet);
+        }
         void sendStory() {
             Arrays.fill(engines, null); clockTicks = 0;
+            lastFrame = null; pauseStatus = null;
             for (Peer member : members) {
                 if (member != null) { member.frame.set(null); sendLobby(member, this); }
             }
-            Packet story = new Packet(WireCodec.STORY); story.options = flow.options; broadcast(story);
+            for (Peer observer : spectators) {
+                observer.frame.set(null);
+                sendLobby(observer, this);
+            }
+            broadcast(storyPacket());
+        }
+        void sendStoryToSpectator(Peer observer) {
+            observer.offer(storyPacket());
+            if (flow.paused() && pauseStatus != null) observer.offer(pauseStatus);
+            if (lastFrame != null) observer.offer(lastFrame);
+        }
+        Packet storyPacket() {
+            Packet story = new Packet(WireCodec.STORY);
+            story.options = flow.options;
+            return story;
+        }
+        void endFor(Peer recipient, String message) {
+            recipient.room = null;
+            recipient.frame.set(null);
+            recipient.offer(Packet.text(WireCodec.END, message));
         }
         void sendPaused(String reason) {
-            Packet message = Packet.text(WireCodec.PAUSED, reason); message.flag = flow.paused(); broadcast(message);
+            Packet message = Packet.text(WireCodec.PAUSED, reason); message.flag = flow.paused();
+            pauseStatus = message;
+            broadcast(message);
         }
         void sendFrames() {
             GameState first = engines[0].snapshot();
             if (flow.options.mode == Mode.COOP) {
                 for (GameState.Pilot pilot : first.pilots) pilot.name = members[pilot.id].name;
                 flow.finish(first.phase, first.phase);
-                Packet packet = new Packet(WireCodec.FRAME); packet.state = first; broadcast(packet);
+                Packet packet = new Packet(WireCodec.FRAME); packet.state = first;
+                lastFrame = packet;
+                broadcast(packet);
             } else {
                 GameState second = engines[1].snapshot();
                 first.pilots.get(0).name = members[0].name; second.pilots.get(0).name = members[1].name;
@@ -263,6 +310,8 @@ public final class RoomServer implements AutoCloseable {
                 if (!flow.finished) { waitForRival(first); waitForRival(second); }
                 Packet a = new Packet(WireCodec.FRAME); a.state = first; a.rival = second; members[0].offer(a);
                 Packet b = new Packet(WireCodec.FRAME); b.state = second; b.rival = first; members[1].offer(b);
+                lastFrame = a;
+                for (Peer observer : spectators) observer.offer(a);
             }
         }
         void waitForRival(GameState state) {
@@ -291,10 +340,12 @@ public final class RoomServer implements AutoCloseable {
             daemon("Sky-peer-read", this::readLoop).start();
         }
         void offer(Packet packet) {
-            if (!active.get()) return;
-            if (packet.type == WireCodec.FRAME) frame.set(packet);
-            else if (!control.offer(packet)) { close("control-queue-full"); return; }
-            synchronized (wake) { wake.notifyAll(); }
+            synchronized (wake) {
+                if (!active.get()) return;
+                if (packet.type == WireCodec.FRAME) frame.set(packet);
+                else if (!control.offer(packet)) { close("control-queue-full"); return; }
+                wake.notifyAll();
+            }
         }
         void error(String message) { offer(Packet.text(WireCodec.ERROR, message)); }
         void readLoop() {
@@ -318,11 +369,14 @@ public final class RoomServer implements AutoCloseable {
             try {
                 DataOutputStream out = new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
                 while (active.get()) {
-                    Packet packet = control.poll();
-                    if (packet == null) packet = frame.getAndSet(null);
-                    if (packet == null) {
-                        synchronized (wake) { if (active.get()) wake.wait(250); }
-                        continue;
+                    Packet packet;
+                    synchronized (wake) {
+                        packet = control.poll();
+                        if (packet == null) packet = frame.getAndSet(null);
+                        if (packet == null) {
+                            if (active.get()) wake.wait(250);
+                            continue;
+                        }
                     }
                     writeStarted = System.nanoTime(); WireCodec.write(out, packet); writeStarted = 0;
                 }

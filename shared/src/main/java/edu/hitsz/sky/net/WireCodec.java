@@ -8,7 +8,7 @@ import java.util.List;
 final class WireCodec {
     static final int VERSION = 3, MAX_FRAME = 1024 * 1024;
     static final int HELLO = 1, CREATE = 2, JOIN = 3, START = 4, READY = 5,
-            INPUT = 6, PING = 7, PAUSE = 8, SUSPEND = 9, RETRY = 10, LOBBY = 20, STORY = 21, FRAME = 22,
+            INPUT = 6, PING = 7, PAUSE = 8, SUSPEND = 9, RETRY = 10, WATCH = 11, LOBBY = 20, STORY = 21, FRAME = 22,
             ERROR = 23, END = 24, PONG = 25, PAUSED = 26;
 
     static void write(DataOutputStream target, Packet packet) throws IOException {
@@ -16,7 +16,7 @@ final class WireCodec {
         DataOutputStream out = new DataOutputStream(buffer);
         out.writeInt(VERSION); out.writeByte(packet.type);
         switch (packet.type) {
-            case HELLO: case JOIN: case ERROR: case END: text(out, packet.text); break;
+            case HELLO: case JOIN: case WATCH: case ERROR: case END: text(out, packet.text); break;
             case CREATE: case STORY: options(out, packet.options); break;
             case LOBBY:
                 Lobby lobby = packet.lobby;
@@ -57,7 +57,7 @@ final class WireCodec {
         if (in.readInt() != VERSION) throw protocol("version", "游戏版本不同，请安装相同版本");
         Packet packet = new Packet(in.readUnsignedByte());
         switch (packet.type) {
-            case HELLO: case JOIN: case ERROR: case END: packet.text = text(in); break;
+            case HELLO: case JOIN: case WATCH: case ERROR: case END: packet.text = text(in); break;
             case CREATE: case STORY: packet.options = options(in); break;
             case LOBBY:
                 Lobby lobby = new Lobby(); lobby.code = text(in);
