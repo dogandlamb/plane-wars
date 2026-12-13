@@ -2,6 +2,7 @@ package edu.hitsz.sky.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -19,6 +20,7 @@ import android.widget.Toast;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
 import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -66,6 +68,8 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     private final Object connectionOwnership = new Object();
     private Runnable detachBackNavigation;
     private boolean homeScreen;
+    private CloudRanks cloud;
+    private static final int REQUEST_DIFFICULTY = 1001;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -84,6 +88,7 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
         setContentView(root);
         preferences=new GamePreferences(this);sound=new SoundRack(this,preferences);
         menus=new MenuScreens(this,preferences,this);
+        cloud=new CloudRanks();
         if(android.os.Build.VERSION.SDK_INT>=33)detachBackNavigation=ModernBackNavigation.attach(this,this::navigateBack);
         showHome();
     }
@@ -115,6 +120,67 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     @Override public void showCampaign(){leaveSession();screen(menus.campaign());sound.startMusic(false);}
     @Override public void showSettings(){leaveSession();screen(menus.settings());}
     @Override public void showScores(){leaveSession();screen(menus.scores());}
+
+    /** Course requirement: difficulty selection is a separate Activity reached with an Intent. */
+    @Override public void openDifficulty(int number) {
+        Intent intent = new Intent(this, DifficultyActivity.class);
+        intent.putExtra(DifficultyActivity.EXTRA_STAGE, number);
+        intent.putExtra(DifficultyActivity.EXTRA_DIFFICULTY, preferences.difficulty().name());
+        startActivityForResult(intent, REQUEST_DIFFICULTY);
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != REQUEST_DIFFICULTY) return;
+        if (result != RESULT_OK || data == null) { showCampaign(); return; }
+        int number = data.getIntExtra(DifficultyActivity.EXTRA_STAGE, stage);
+        Difficulty picked;
+        try { picked = Difficulty.valueOf(data.getStringExtra(DifficultyActivity.RESULT_DIFFICULTY)); }
+        catch (Exception ignored) { picked = preferences.difficulty(); }
+        preferences.setDifficulty(picked);
+        startSolo(number, picked, false);
+    }
+
+    @Override public void uploadBestScore() {
+        final Difficulty current = preferences.difficulty();
+        final GamePreferences.Record best = preferences.bestRecord(current);
+        if (best == null) { toast("「" + current.label + "」还没有本地成绩，先玩一局"); return; }
+        toast("正在上传到 " + preferences.cloudServer() + "……");
+        cloud.upload(preferences.cloudServer(), best.name, best.score, best.stage,
+                current.name(), best.mode.name(), new CloudRanks.Callback() {
+                    public void onRanks(String summary, List<CloudRanks.Entry> ranks) { toast(summary); }
+                    public void onError(String message) { toast("上传失败：" + message); }
+                });
+    }
+
+    @Override public void showCloudRanks() {
+        final String server = preferences.cloudServer();
+        final AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("云端排行榜 · " + preferences.difficulty().label)
+                .setMessage("正在连接 " + server + " ……")
+                .setNegativeButton("关闭", null)
+                .setNeutralButton("上传最高分", (d, w) -> uploadBestScore())
+                .create();
+        dialog.show();
+        cloud.fetch(server, preferences.difficulty().name(), 10, new CloudRanks.Callback() {
+            public void onRanks(String summary, List<CloudRanks.Entry> ranks) {
+                if (!dialog.isShowing()) return;
+                StringBuilder text = new StringBuilder(summary).append('\n');
+                int place = 1;
+                for (CloudRanks.Entry entry : ranks) {
+                    text.append(place++).append(". ").append(entry.name).append("   ")
+                            .append(entry.score).append("   第").append(entry.stage).append("关\n");
+                }
+                if (ranks.isEmpty()) text.append("暂无记录，点“上传最高分”试试。");
+                dialog.setMessage(text.toString());
+            }
+            public void onError(String message) {
+                if (!dialog.isShowing()) return;
+                dialog.setMessage("拉取失败：" + message + "\n请检查设置里的云服务器地址。");
+            }
+        });
+    }
 
     @Override public void startSolo(int number,Difficulty selected,boolean endless) {
         leaveSession(); stage=number;difficulty=selected;mode=endless?Mode.ENDLESS:Mode.SOLO;
@@ -526,7 +592,9 @@ public final class MainActivity extends Activity implements MenuScreens.Actions 
     @Override protected void onDestroy(){
         destroyed=true;leaveSession();if(surface!=null)surface.dispose();
         if(detachBackNavigation!=null)detachBackNavigation.run();
-        if(sound!=null)sound.close();connections.shutdownNow();super.onDestroy();
+        if(sound!=null)sound.close();connections.shutdownNow();
+        if(cloud!=null)cloud.close();
+        super.onDestroy();
     }
     private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
     private int dp(int value){return Math.round(value*getResources().getDisplayMetrics().density);}

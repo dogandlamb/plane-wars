@@ -10,10 +10,13 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ScrollView;
@@ -39,6 +42,9 @@ public final class MenuScreens {
         void startSolo(int stage, Difficulty difficulty, boolean endless);
         void replayStory(int stage);
         void showRadio();
+        void openDifficulty(int stage);
+        void uploadBestScore();
+        void showCloudRanks();
     }
 
     private static final int CREAM = AircraftArt.CREAM, INK = AircraftArt.INK, RED = AircraftArt.RED;
@@ -104,7 +110,7 @@ public final class MenuScreens {
             final int selected = stage;
             LinearLayout controls = row();
             Button enter = button(available ? "开始" : "未解锁", available ? BLUE : 0xFFE2E4DF,
-                    available ? INK : MUTED, () -> actions.startSolo(selected, difficulty, false));
+                    available ? INK : MUTED, () -> actions.openDifficulty(selected));
             enter.setEnabled(available);
             controls.addView(enter, weighted(1.5f, 0));
             if (available) controls.addView(button("剧情", CREAM, INK,
@@ -143,6 +149,21 @@ public final class MenuScreens {
         developer.addView(text("可选任意关卡，生命和技能无限。", 13, MUTED, false), gap(4));
         developer.addView(text("开发者成绩单独记录，联机时全房间生效。", 12, MUTED, false), gap(8));
         page.addView(developer, gap(12));
+        LinearLayout cloud = card();
+        cloud.addView(text("云排行榜", 19, INK, true));
+        cloud.addView(text("填写服务端地址，例如 192.168.1.8:8080；模拟器用 10.0.2.2:8080。", 12, MUTED, false), gap(4));
+        EditText server = new EditText(context);
+        server.setSingleLine(true);
+        server.setTextSize(16);
+        server.setText(preferences.cloudServer());
+        server.setContentDescription("云排行榜服务器地址");
+        server.addTextChangedListener(new TextWatcher() {
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) { }
+            public void onTextChanged(CharSequence text, int start, int before, int count) { }
+            public void afterTextChanged(Editable text) { preferences.setCloudServer(text.toString()); }
+        });
+        cloud.addView(server, gap(8));
+        page.addView(cloud, gap(12));
         TextView credit = text("飞机大战 · 原创图形与音乐", 12, MUTED, false);
         credit.setGravity(Gravity.CENTER);
         page.addView(credit, gap(24));
@@ -164,6 +185,12 @@ public final class MenuScreens {
             developerScores = true; actions.showScores();
         }), weighted(1, 8));
         header.addView(tabs, gap(10));
+
+        LinearLayout cloud = row();
+        cloud.addView(button("云端排行榜", 0xFFE6EBDD, INK, actions::showCloudRanks), weighted(1, 0));
+        cloud.addView(button("上传最高分", 0xFFE6EBDD, INK, actions::uploadBestScore), weighted(1, 8));
+        header.addView(cloud, gap(10));
+        header.addView(text("云服务器：" + preferences.cloudServer() + "（可在设置中修改）", 12, MUTED, false), gap(8));
 
         Difficulty difficulty = preferences.difficulty();
         final boolean dev = developerScores;

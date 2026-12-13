@@ -54,6 +54,16 @@ public final class GamePreferences {
         store.edit().putString("difficulty", difficulty.name()).apply();
     }
 
+    /** Address of the optional cloud leaderboard, kept as host[:port] so the scheme stays implicit. */
+    public String cloudServer() {
+        String value = store.getString("cloud_server", "10.0.2.2:8080");
+        return value == null || value.trim().isEmpty() ? "10.0.2.2:8080" : value.trim();
+    }
+
+    public void setCloudServer(String value) {
+        store.edit().putString("cloud_server", value == null ? "" : value.trim()).apply();
+    }
+
     public int unlocked(Difficulty difficulty) {
         return Math.max(1, Math.min(5, store.getInt("unlocked_" + difficulty.name(), 1)));
     }
@@ -86,6 +96,15 @@ public final class GamePreferences {
             result.add(new Record(record));
         }
         return result;
+    }
+
+    /** Highest normal-mode record for a difficulty, used by the cloud upload button. */
+    public synchronized Record bestRecord(Difficulty difficulty) {
+        Record best = null;
+        for (Record record : records(difficulty, false)) {
+            if (best == null || record.score > best.score) best = record;
+        }
+        return best;
     }
 
     public synchronized void deleteRecord(Difficulty difficulty, boolean developer, int index) {
